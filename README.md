@@ -30,7 +30,7 @@ Installation
     15 minutes, restores when tmux starts), tmux-assistant-resurrect and
     tmux-cpu (CPU / GPU in the status line)
   - vi copy mode, mouse on, copying to the system clipboard (xsel or xclip)
-  - `<prefix> ?` opens a cheat sheet popup with the key bindings (`q` closes
+  - `<prefix> ?` (or `<prefix> /`) opens a cheat sheet popup with the key bindings (`q` closes
     it); tmux's full key list stays at `<prefix> :list-keys`
   - a calm status line palette (Catppuccin Mocha tones: dark greys, blue and
     lavender accents), set by `tmux_conf_theme_colour_*` in `.tmux.conf.local`
