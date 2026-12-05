@@ -38,8 +38,28 @@ Installation
     it); tmux's full key list stays at `<prefix> :list-keys`
   - plugins are not updated automatically: update them with `<prefix> u`
 
-The plugins need `jq` (tmux-assistant-resurrect), and optionally `sensors` and
-`nvidia-smi` for temperatures and GPU usage (tmux-cpu).
+**Requirements of this fork** (Debian package names)
+
+| Tool | Package | Used by | Without it |
+|---|---|---|---|
+| `git` | git | installer, tpm | plugins cannot be installed |
+| `xsel` or `xclip` | xsel / xclip | copy to the system clipboard | copies stay inside tmux |
+| `xclip` | xclip | `p` in vi copy mode (clipboard + middle-click selection) | that key fails |
+| `less` | less | `<prefix> ?` cheat sheet popup | popup closes at once |
+| `lsof` | lsof | finding the tmux binary | falls back to `/proc`, works on Linux |
+| `jq`, `python3` | jq, python3 | tmux-assistant-resurrect | assistant sessions are not saved or restored |
+| `sensors` | lm-sensors | tmux-cpu `#{cpu_temp}` (averages the AMD `Tccd` / Intel `Core` readings) | CPU temperature is empty |
+| `nvidia-smi` | nvidia driver | tmux-cpu `#{gpu_percentage}` `#{gpu_temp}` | GPU fields are empty |
+| `iostat` | sysstat | tmux-cpu `#{cpu_percentage}` | falls back to `sar`, then a rougher `ps` estimate |
+
+Check what is installed:
+```
+$ for c in git xsel xclip less lsof jq python3 sensors nvidia-smi iostat; do printf '%-11s %s\n' "$c" "$(command -v "$c" || echo MISSING)"; done
+```
+
+If a plugin folder exists in `~/.tmux/plugins` but is not a git checkout, tpm
+treats it as installed and never fixes it. Remove the folder and press
+`<prefix> I` to install the plugin again.
 
 **Installation**
 
