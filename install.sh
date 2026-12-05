@@ -35,68 +35,55 @@ is_true() {
   esac
 }
 
-if ! is_true "$PERMISSIVE" && [ -n "$TMUX" ]; then
-  printf '❌ tmux is currently running, please terminate the server\n' >&2 && exit 1
-fi
-
+# Installs plain copies of .tmux.conf and .tmux.conf.local into $HOME.
+# Never moves ~/.tmux (tpm plugins live there) and never talks to a running tmux
+# server, so open sessions and tmux-resurrect saves are left alone.
 install() {
   printf '🎢 Installing Oh my tmux! Buckle up!\n' >&2
   printf '\n' >&2
   now="$(date +'%Y%m%d%H%M%S').$$"
   tilde=${HOME:+'~'}
 
-  if [ -n "$XDG_CONFIG_HOME" ]; then
-    TMUX_CONF="$XDG_CONFIG_HOME/tmux/tmux.conf"
-  elif [ -d "$HOME/.config" ]; then
-    TMUX_CONF="$HOME/.config/tmux/tmux.conf"
-  else
-    TMUX_CONF="$HOME/.tmux.conf"
-  fi
+  TMUX_CONF="$HOME/.tmux.conf"
   TMUX_CONF_LOCAL="$TMUX_CONF.local"
-  TMUX_CONF_DIR=$(dirname "$TMUX_CONF")
 
-  OH_MY_TMUX_CLONE_PATH="${XDG_DATA_HOME:-$HOME/.local/share}/tmux/oh-my-tmux"
-
-  printf '✅ Using %s\n' "${OH_MY_TMUX_CLONE_PATH/#"$HOME"/$tilde}" >&2
-  printf '✅ Using %s\n' "${TMUX_CONF/#"$HOME"/$tilde}" >&2
-  printf '✅ Using %s\n' "${TMUX_CONF_LOCAL/#"$HOME"/$tilde}" >&2
-
-  printf '\n' >&2
-  OH_MY_TMUX_REPOSITORY=${OH_MY_TMUX_REPOSITORY:-https://github.com/gpakosz/.tmux.git}
-  printf '⬇️ Cloning Oh my tmux! repository...\n' >&2
-  if ! is_true "$DRY_RUN"; then
-    mkdir -p "$(dirname "$OH_MY_TMUX_CLONE_PATH")"
-    rm -rf "$OH_MY_TMUX_CLONE_PATH.new"
-    trap 'rm -rf "$OH_MY_TMUX_CLONE_PATH.new"' EXIT
-    if ! git clone -q --single-branch "$OH_MY_TMUX_REPOSITORY" "$OH_MY_TMUX_CLONE_PATH.new"; then
-      printf '❌ Failed to clone Oh my tmux! repository\n' >&2 && exit 1
-    fi
-  fi
-
-  printf '\n' >&2
-  printf '🔎 Inspecting filesystem...\n' >&2
-  for dir in "${XDG_CONFIG_HOME:-$HOME/.config}/tmux" "$HOME/.tmux"; do
-    if [ -d "$dir" ] || [ -L "$dir" ]; then
-      if ! is_true "$DRY_RUN" && ! mv "$dir" "$dir.$now"; then
-        printf '❌ %s directory exists, failed to back up → %s\n' "${dir/#"$HOME"/$tilde}" "${dir/#"$HOME"/$tilde}.$now" >&2 && exit 1
+  # run from a checkout: install that checkout; otherwise clone the repository
+  # (BASH_SOURCE is empty when the script is read from stdin, e.g. curl | bash)
+  src=
+  [ -f "${BASH_SOURCE[0]:-}" ] && src=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  if [ -n "$src" ] && [ -f "$src/.tmux.conf" ] && [ -f "$src/.tmux.conf.local" ]; then
+    printf '✅ Using checkout %s\n' "${src/#"$HOME"/$tilde}" >&2
+  else
+    OH_MY_TMUX_CLONE_PATH="${XDG_DATA_HOME:-$HOME/.local/share}/tmux/oh-my-tmux"
+    OH_MY_TMUX_REPOSITORY=${OH_MY_TMUX_REPOSITORY:-https://github.com/postfix/.tmux.git}
+    printf '⬇️ Cloning %s → %s\n' "$OH_MY_TMUX_REPOSITORY" "${OH_MY_TMUX_CLONE_PATH/#"$HOME"/$tilde}" >&2
+    if ! is_true "$DRY_RUN"; then
+      mkdir -p "$(dirname "$OH_MY_TMUX_CLONE_PATH")"
+      rm -rf "$OH_MY_TMUX_CLONE_PATH.new"
+      trap 'rm -rf "$OH_MY_TMUX_CLONE_PATH.new"' EXIT
+      if ! git clone -q --single-branch "$OH_MY_TMUX_REPOSITORY" "$OH_MY_TMUX_CLONE_PATH.new"; then
+        printf '❌ Failed to clone Oh my tmux! repository\n' >&2 && exit 1
       fi
-      printf '⚠️ %s directory exists, made a backup → %s\n' "${dir/#"$HOME"/$tilde}" "${dir/#"$HOME"/$tilde}.$now" >&2
+      if [ -d "$OH_MY_TMUX_CLONE_PATH" ] && ! mv "$OH_MY_TMUX_CLONE_PATH" "$OH_MY_TMUX_CLONE_PATH.$now"; then
+        printf '❌ Failed to back up %s\n' "${OH_MY_TMUX_CLONE_PATH/#"$HOME"/$tilde}" >&2 && exit 1
+      fi
+      if ! mv "$OH_MY_TMUX_CLONE_PATH.new" "$OH_MY_TMUX_CLONE_PATH"; then
+        printf '❌ Failed to move %s.new → %s\n' "${OH_MY_TMUX_CLONE_PATH/#"$HOME"/$tilde}" "${OH_MY_TMUX_CLONE_PATH/#"$HOME"/$tilde}" >&2 && exit 1
+      fi
+      trap - EXIT
     fi
-  done
-
-  if ! is_true "$DRY_RUN" && ! mkdir -p "$TMUX_CONF_DIR"; then
-    printf '❌ Failed to create %s\n' "${TMUX_CONF_DIR/#"$HOME"/$tilde}" >&2 && exit 1
+    src="$OH_MY_TMUX_CLONE_PATH"
   fi
 
-  for conf in "$HOME/.tmux.conf" \
-              "$HOME/.tmux.conf.local" \
+  # back up existing configs; tmux would also read the XDG ones, so move them aside
+  printf '\n' >&2
+  for conf in "$TMUX_CONF" \
+              "$TMUX_CONF_LOCAL" \
               "${XDG_CONFIG_HOME:-$HOME/.config}/tmux/tmux.conf" \
               "${XDG_CONFIG_HOME:-$HOME/.config}/tmux/tmux.conf.local"; do
     if [ -L "$conf" ]; then
       printf '⚠️ %s symlink exists, removing → 🗑️\n' "${conf/#"$HOME"/$tilde}" >&2
-      if ! is_true "$DRY_RUN"; then
-        rm -f "$conf"
-      fi
+      is_true "$DRY_RUN" || rm -f "$conf"
     elif [ -f "$conf" ]; then
       if ! is_true "$DRY_RUN" && ! mv "$conf" "$conf.$now"; then
         printf '❌ %s file exists, failed to back up → %s\n' "${conf/#"$HOME"/$tilde}" "${conf/#"$HOME"/$tilde}.$now" >&2 && exit 1
@@ -105,52 +92,19 @@ install() {
     fi
   done
 
-  if [ -d "$OH_MY_TMUX_CLONE_PATH" ]; then
-    if ! is_true "$DRY_RUN" && ! mv "$OH_MY_TMUX_CLONE_PATH" "$OH_MY_TMUX_CLONE_PATH.$now"; then
-      printf '❌ %s exists, failed to back up → %s\n' "${OH_MY_TMUX_CLONE_PATH/#"$HOME"/$tilde}" "${OH_MY_TMUX_CLONE_PATH/#"$HOME"/$tilde}.$now" >&2 && exit 1
+  for pair in ".tmux.conf:$TMUX_CONF" ".tmux.conf.local:$TMUX_CONF_LOCAL"; do
+    from="$src/${pair%%:*}" to="${pair#*:}"
+    if ! is_true "$DRY_RUN" && ! cp "$from" "$to"; then
+      printf '❌ Failed to copy %s → %s\n' "${from/#"$HOME"/$tilde}" "${to/#"$HOME"/$tilde}" >&2 && exit 1
     fi
-    printf '⚠️ %s exists, made a backup → %s\n' "${OH_MY_TMUX_CLONE_PATH/#"$HOME"/$tilde}" "${OH_MY_TMUX_CLONE_PATH/#"$HOME"/$tilde}.$now" >&2
-  fi
-
-  if ! is_true "$DRY_RUN" && ! mv "$OH_MY_TMUX_CLONE_PATH.new" "$OH_MY_TMUX_CLONE_PATH"; then
-    printf '❌ Failed to move %s → %s\n' "${OH_MY_TMUX_CLONE_PATH/#"$HOME"/$tilde}.new" "${OH_MY_TMUX_CLONE_PATH/#"$HOME"/$tilde}" >&2 && exit 1
-  fi
-  trap - EXIT
-
-  printf '\n' >&2
-  if ! is_true "$DRY_RUN" && ! ln -snf "$OH_MY_TMUX_CLONE_PATH/.tmux.conf" "$TMUX_CONF"; then
-    printf '❌ Failed to symlink %s → %s\n' "${TMUX_CONF/#"$HOME"/$tilde}" "${OH_MY_TMUX_CLONE_PATH/#"$HOME"/$tilde}/.tmux.conf" >&2 && exit 1
-  fi
-  printf '✅ Symlinked %s → %s\n' "${TMUX_CONF/#"$HOME"/$tilde}" "${OH_MY_TMUX_CLONE_PATH/#"$HOME"/$tilde}/.tmux.conf" >&2
-  if ! is_true "$DRY_RUN" && ! cp "$OH_MY_TMUX_CLONE_PATH/.tmux.conf.local" "$TMUX_CONF_LOCAL"; then
-    printf '❌ Failed to copy %s → %s\n' "${OH_MY_TMUX_CLONE_PATH/#"$HOME"/$tilde}/.tmux.conf.local" "${TMUX_CONF_LOCAL/#"$HOME"/$tilde}" >&2 && exit 1
-  fi
-  printf '✅ Copied %s → %s\n' "${OH_MY_TMUX_CLONE_PATH/#"$HOME"/$tilde}/.tmux.conf.local" "${TMUX_CONF_LOCAL/#"$HOME"/$tilde}" >&2
-
-  if [ "${TMUX_PROGRAM:-tmux}" = "tmux" ]; then
-    tmux() { command tmux ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} "$@"; }
-  else
-    tmux() { "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} "$@"; }
-  fi
-  if ! is_true "$DRY_RUN" && [ -n "$TMUX" ]; then
-    tmux set-environment -g TMUX_CONF "$TMUX_CONF"
-    tmux set-environment -g TMUX_CONF_LOCAL "$TMUX_CONF_LOCAL"
-    tmux source "$TMUX_CONF"
-  fi
-
-  if [ -n "$TMUX" ]; then
-    printf '\n' >&2
-    printf '⚠️ Installed Oh my tmux! while tmux was running...\n' >&2
-    printf '   → Existing sessions have outdated environment variables\n' >&2
-    printf '     • TMUX_CONF\n' >&2
-    printf '     • TMUX_CONF_LOCAL\n' >&2
-    printf '     • TMUX_PROGRAM\n' >&2
-    printf '     • TMUX_SOCKET\n' >&2
-    printf '   → Some other things may not work 🤷\n' >&2
-  fi
+    printf '✅ Copied %s → %s\n' "${from/#"$HOME"/$tilde}" "${to/#"$HOME"/$tilde}" >&2
+  done
 
   printf '\n' >&2
   printf '🎉 Oh my tmux! successfully installed 🎉\n' >&2
+  printf '   Running tmux servers were not touched. To load the new config:\n' >&2
+  printf '     • in a running server: tmux source ~/.tmux.conf\n' >&2
+  printf '     • or start tmux; tpm installs missing plugins on first launch\n' >&2
 }
 
 if [ -p /dev/stdin ]; then

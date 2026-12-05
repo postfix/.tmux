@@ -28,49 +28,71 @@ Installation
   - Outside of tmux, the `TERM` environment variable must be set to
     `xterm-256color`
 
-⚠️ Before installing, you may want to backup your existing configuration.
+**What this fork adds**
 
-You can install Oh my tmux! at any of the following locations:
-- `~`
-- `$XDG_CONFIG_HOME/tmux`
-- `~/.config/tmux`
+  - plugins in `.tmux.conf.local`: tmux-resurrect, tmux-continuum (saves every
+    15 minutes, restores when tmux starts), tmux-assistant-resurrect and
+    tmux-cpu (CPU / GPU in the status line)
+  - vi copy mode, mouse on, copying to the system clipboard (xsel or xclip)
+  - `<prefix> ?` opens a cheat sheet popup with the key bindings (`q` closes
+    it); tmux's full key list stays at `<prefix> :list-keys`
+  - plugins are not updated automatically: update them with `<prefix> u`
 
-**Automatic installation**
+The plugins need `jq` (tmux-assistant-resurrect), and optionally `sensors` and
+`nvidia-smi` for temperatures and GPU usage (tmux-cpu).
 
-Copy the following command and paste it into your terminal.
-```
-curl -fsSL "https://github.com/gpakosz/.tmux/raw/refs/heads/master/install.sh#$(date +%s)" | bash
-```
+**Installation**
 
-**Manual installation in `~`**
-```
-$ cd
-$ git clone --single-branch https://github.com/gpakosz/.tmux.git
-$ ln -s -f .tmux/.tmux.conf
-$ cp .tmux/.tmux.conf.local .
-```
+The installer copies `.tmux.conf` and `.tmux.conf.local` into your home
+directory as plain files. An existing `~/.tmux.conf`, `~/.tmux.conf.local` or
+`~/.config/tmux/tmux.conf` is renamed with a timestamp first. It never moves
+`~/.tmux` (where tpm keeps the plugins) and never touches a running tmux
+server, so open sessions and tmux-resurrect saves are left alone. It is safe to
+run from inside tmux.
 
-**Manual installation in `$XDG_CONFIG_HOME/tmux`**
+From a checkout (installs that checkout, nothing is downloaded):
 ```
-$ git clone --single-branch https://github.com/gpakosz/.tmux.git "/path/to/oh-my-tmux"
-$ mkdir -p "$XDG_CONFIG_HOME/tmux"
-$ ln -s /path/to/oh-my-tmux/.tmux.conf "$XDG_CONFIG_HOME/tmux/tmux.conf"
-$ cp /path/to/oh-my-tmux/.tmux.conf.local "$XDG_CONFIG_HOME/tmux/tmux.conf.local"
+$ git clone --single-branch https://github.com/postfix/.tmux.git ~/WorkSpace/.tmux
+$ ~/WorkSpace/.tmux/install.sh
 ```
 
-**Manual installation in `~/.config/tmux`**
+Without a checkout (clones into `~/.local/share/tmux/oh-my-tmux`):
 ```
-$ git clone --single-branch https://github.com/gpakosz/.tmux.git "/path/to/oh-my-tmux"
-$ mkdir -p ~/.config/tmux
-$ ln -s /path/to/oh-my-tmux/.tmux.conf ~/.config/tmux/tmux.conf
-$ cp /path/to/oh-my-tmux/.tmux.conf.local ~/.config/tmux/tmux.conf.local
+curl -fsSL "https://github.com/postfix/.tmux/raw/refs/heads/master/install.sh#$(date +%s)" | bash
 ```
-⚠️ When installing in `$XDG_CONFIG_HOME/tmux` or `~/.config/tmux`, the
-configuration file names don't have a leading `.` character.
 
-🚨 **You should never alter the main `.tmux.conf` or `tmux.conf` file. If you do,
-you're on your own. Instead, every customization should happen in your
-`.tmux.conf.local` or `tmux.conf.local` customization file copy.**
+Then load the new configuration in a running tmux server with
+`tmux source ~/.tmux.conf`, or start tmux. On the first start, tpm and the
+plugins are cloned from GitHub.
+
+To update later, pull the checkout and run `install.sh` again. Your previous
+`~/.tmux.conf.local` is kept as a timestamped backup, so merge any local edits
+back from it, or better, commit them to this repository first.
+
+`test-install.sh` runs the installer against a throwaway home directory and
+checks the behavior above:
+```
+$ bash test-install.sh
+```
+
+**Trying a configuration without touching your sessions**
+
+Open a new terminal window (not a pane inside tmux), then start a separate tmux
+server with the plugins removed, so tmux-resurrect and tmux-continuum neither
+restore nor save anything:
+```
+$ grep -v '@plugin' ~/.tmux.conf.local > ~/.cache/tmux-test.local
+$ env -u TMUX TMUX_CONF=~/.tmux.conf TMUX_CONF_LOCAL=~/.cache/tmux-test.local tmux -L test new -s test
+```
+`-L test` gives the test server its own socket, so your normal server is not
+affected. To try the checkout instead of the installed copy, use
+`TMUX_CONF=~/WorkSpace/.tmux/.tmux.conf` and add
+`-f ~/WorkSpace/.tmux/.tmux.conf` after `-L test`. Stop the test server with
+`tmux -L test kill-server`.
+
+🚨 **Put your customizations in `.tmux.conf.local`. Change the main
+`.tmux.conf` only for features meant for everyone using this fork (like the
+cheat sheet).**
 
 If you're a Vim user, setting the `VISUAL` or `EDITOR` environment variable to
 `vim` will enable and further customize the `vi-style` key bindings (see tmux
