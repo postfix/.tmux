@@ -36,13 +36,15 @@ Installation
   - vi copy mode, mouse on, copying to the system clipboard (xsel or xclip)
   - `<prefix> ?` opens a cheat sheet popup with the key bindings (`q` closes
     it); tmux's full key list stays at `<prefix> :list-keys`
-  - plugins are not updated automatically: update them with `<prefix> u`
+  - a calm status line palette (Catppuccin Mocha tones: dark greys, blue and
+    lavender accents), set by `tmux_conf_theme_colour_*` in `.tmux.conf.local`
+  - tpm and the plugins are bundled in `plugins/`: one install, no download
 
 **Requirements of this fork** (Debian package names)
 
 | Tool | Package | Used by | Without it |
 |---|---|---|---|
-| `git` | git | installer, tpm | plugins cannot be installed |
+| `git` | git | `curl \| bash` install (clones this repository) | use a checkout instead |
 | `xsel` or `xclip` | xsel / xclip | copy to the system clipboard | copies stay inside tmux |
 | `xclip` | xclip | `p` in vi copy mode (clipboard + middle-click selection) | that key fails |
 | `less` | less | `<prefix> ?` cheat sheet popup | popup closes at once |
@@ -57,9 +59,8 @@ Check what is installed:
 $ for c in git xsel xclip less lsof jq python3 sensors nvidia-smi iostat; do printf '%-11s %s\n' "$c" "$(command -v "$c" || echo MISSING)"; done
 ```
 
-If a plugin folder exists in `~/.tmux/plugins` but is not a git checkout, tpm
-treats it as installed and never fixes it. Remove the folder and press
-`<prefix> I` to install the plugin again.
+If a plugin is broken in `~/.tmux/plugins`, run `install.sh` again: it copies
+the bundled version over it.
 
 **Installation**
 
@@ -81,9 +82,16 @@ Without a checkout (clones into `~/.local/share/tmux/oh-my-tmux`):
 curl -fsSL "https://github.com/postfix/.tmux/raw/refs/heads/master/install.sh#$(date +%s)" | bash
 ```
 
+The installer also copies the bundled `plugins/` folder (tpm and every plugin)
+into `~/.tmux/plugins`, merging with any plugins already there.
+
 Then load the new configuration in a running tmux server with
-`tmux source ~/.tmux.conf`, or start tmux. On the first start, tpm and the
-plugins are cloned from GitHub.
+`tmux source ~/.tmux.conf`, or start tmux. Nothing is downloaded.
+
+To update a plugin, replace its folder in `plugins/` with a fresh copy from its
+upstream repository (without the `.git` folder), commit, and run `install.sh`.
+`<prefix> u` does not work on the bundled copies because they are not git
+checkouts.
 
 To update later, pull the checkout and run `install.sh` again. Your previous
 `~/.tmux.conf.local` is kept as a timestamped backup, so merge any local edits

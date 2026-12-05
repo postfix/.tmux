@@ -26,6 +26,7 @@ check "~/.tmux.conf.local matches the repo"     'cmp -s "$h/.tmux.conf.local" "$
 check "old ~/.tmux.conf backed up"              'grep -qx old "$h"/.tmux.conf.[0-9]*'
 check "~/.tmux plugins untouched"               '[ -f "$h/.tmux/plugins/tmux-resurrect/marker" ]'
 check "~/.config/tmux untouched"                '[ -f "$h/.config/tmux/other-file" ]'
+check "bundled plugins installed"               '( for p in tpm/tpm tmux-resurrect/resurrect.tmux tmux-continuum/continuum.tmux tmux-cpu/cpu.tmux tmux-assistant-resurrect/tmux-assistant-resurrect.tmux; do [ -f "$h/.tmux/plugins/$p" ] || exit 1; done )'
 check "no oh-my-tmux clone made"                '[ ! -e "$h/.local/share/tmux/oh-my-tmux" ]'
 
 # script read from stdin (curl | bash) in a directory holding tmux configs:

@@ -100,11 +100,19 @@ install() {
     printf '✅ Copied %s → %s\n' "${from/#"$HOME"/$tilde}" "${to/#"$HOME"/$tilde}" >&2
   done
 
+  # bundled tpm + plugins: merged into ~/.tmux/plugins so other plugins stay
+  if [ -d "$src/plugins" ]; then
+    if ! is_true "$DRY_RUN" && ! { mkdir -p "$HOME/.tmux/plugins" && cp -a "$src/plugins/." "$HOME/.tmux/plugins/"; }; then
+      printf '❌ Failed to copy plugins → ~/.tmux/plugins\n' >&2 && exit 1
+    fi
+    printf '✅ Copied plugins (%s) → ~/.tmux/plugins\n' "$(ls "$src/plugins" | paste -s -d ' ' -)" >&2
+  fi
+
   printf '\n' >&2
   printf '🎉 Oh my tmux! successfully installed 🎉\n' >&2
   printf '   Running tmux servers were not touched. To load the new config:\n' >&2
   printf '     • in a running server: tmux source ~/.tmux.conf\n' >&2
-  printf '     • or start tmux; tpm installs missing plugins on first launch\n' >&2
+  printf '     • or start tmux; plugins are already installed, nothing is downloaded\n' >&2
 }
 
 if [ -p /dev/stdin ]; then
