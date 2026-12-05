@@ -163,9 +163,9 @@ tmux_conf_theme_message_command_bg="$tmux_conf_theme_colour_1"
 tmux_conf_theme_message_command_attr="bold"
 
 # window modes style
-tmux_conf_theme_mode_fg="$tmux_conf_theme_colour_1"
-tmux_conf_theme_mode_bg="$tmux_conf_theme_colour_5"
-tmux_conf_theme_mode_attr="bold"
+tmux_conf_theme_mode_fg="#cdd6f4"
+tmux_conf_theme_mode_bg="#585b70"
+tmux_conf_theme_mode_attr="none"
 
 # status line style
 tmux_conf_theme_status_fg="$tmux_conf_theme_colour_3"
@@ -428,6 +428,11 @@ set -g mode-keys vi
 
 # also fill PRIMARY (middle-click paste) on vi-mode p
 bind -T copy-mode-vi p send -X copy-pipe-and-cancel 'sh -c "xclip -i -selection clipboard; xclip -i -selection primary"' #!important
+
+# copy-mode search highlights in the same palette (tmux defaults are cyan / magenta)
+set -gw copy-mode-match-style "fg=#cdd6f4,bg=#45475a"
+set -gw copy-mode-current-match-style "fg=#1e1e2e,bg=#89b4fa"
+set -gw copy-mode-mark-style "fg=#1e1e2e,bg=#b4befe"
 
 # activity: flag other windows, show a message
 set -g monitor-activity on
