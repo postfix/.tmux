@@ -429,6 +429,11 @@ set -g mode-keys vi
 # also fill PRIMARY (middle-click paste) on vi-mode p
 bind -T copy-mode-vi p send -X copy-pipe-and-cancel 'sh -c "xclip -i -selection clipboard; xclip -i -selection primary"' #!important
 
+# true colour for 256-colour terminals (GNOME Terminal, VTE, ...): without it tmux
+# rounds the palette to the nearest of 256 colours and pale yellow turns pink;
+# the tmux_conf_24b_colour=auto check skips this when run from inside tmux
+set -as terminal-features ',*256col*:RGB'
+
 # copy-mode search highlights in the same palette (tmux defaults are cyan / magenta)
 set -gw copy-mode-match-style "fg=#cdd6f4,bg=#45475a"
 set -gw copy-mode-current-match-style "fg=#1e1e2e,bg=#89b4fa"
