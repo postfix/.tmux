@@ -434,6 +434,10 @@ bind -T copy-mode-vi p send -X copy-pipe-and-cancel 'sh -c "xclip -i -selection 
 # the tmux_conf_24b_colour=auto check skips this when run from inside tmux
 set -as terminal-features ',*256col*:RGB'
 
+# stock tmux window keys (Oh my tmux! unbinds them); paste stays on <prefix> ]
+bind n next-window
+bind p previous-window
+
 # copy-mode search highlights in the same palette (tmux defaults are cyan / magenta)
 set -gw copy-mode-match-style "fg=#cdd6f4,bg=#45475a"
 set -gw copy-mode-current-match-style "fg=#1e1e2e,bg=#89b4fa"
