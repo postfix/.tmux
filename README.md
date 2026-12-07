@@ -44,6 +44,7 @@ Installation
 | `xsel` or `xclip` | xsel / xclip | copy to the system clipboard | copies stay inside tmux |
 | `xclip` | xclip | `p` in vi copy mode (clipboard + middle-click selection) | that key fails |
 | `less` | less | `<prefix> ?` cheat sheet popup | popup closes at once |
+| `glow` | glow | Ctrl + click on a `.md` path or URL opens it in a popup | popup shows "glow: not found" |
 | `lsof` | lsof | finding the tmux binary | falls back to `/proc`, works on Linux |
 | `jq`, `python3` | jq, python3 | tmux-assistant-resurrect | assistant sessions are not saved or restored |
 | `sensors` | lm-sensors | tmux-cpu `#{cpu_temp}` (averages the AMD `Tccd` / Intel `Core` readings) | CPU temperature is empty |

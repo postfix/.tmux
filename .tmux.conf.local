@@ -438,6 +438,11 @@ set -as terminal-features ',*256col*:RGB'
 bind n next-window
 bind p previous-window
 
+# Ctrl + left click on a Markdown file or URL renders it with glow in a popup
+# (q closes it); _md_popup at the bottom of this file finds the path under the
+# mouse, because #{mouse_word} stops at the '.' and '/' in word-separators
+bind -n C-MouseDown1Pane run -b "cut -c3- \"\$TMUX_CONF_LOCAL\" | sh -s _md_popup '#{client_name}' \"\"#{q:pane_current_path} '#{mouse_x}' \"\"#{q:mouse_hyperlink} \"\"#{q:mouse_line}"
+
 # copy-mode search highlights in the same palette (tmux defaults are cyan / magenta)
 set -gw copy-mode-match-style "fg=#cdd6f4,bg=#45475a"
 set -gw copy-mode-current-match-style "fg=#1e1e2e,bg=#89b4fa"
@@ -542,6 +547,25 @@ set -g @continuum-save-interval '15'
 #   url="https://api.github.com/repos/${repository:-gpakosz/.tmux}"
 #   curl -s "$url" | perl -MJSON::PP=decode_json -CO -0777 -E '$response = decode_json(readline *STDIN); say ($response->{stargazers_count})'
 #   sleep 300                                         # sleep for 5 minutes, throttle network requests whatever the value of status-interval
+# }
+#
+# # usage: _md_popup <client> <pane path> <mouse x> <hyperlink> <line under mouse>
+# _md_popup() {
+#   client=$1 dir=$2 x=$3 target=$4
+#   shift 4
+#   if [ -z "$target" ]; then
+#     # space-delimited token under the mouse, minus brackets, quotes, trailing
+#     # punctuation and grep/rg ':line:col' suffixes
+#     # ponytail: byte offsets, so a tab or wide character left of the click shifts the token
+#     target=$(printf '%s\n' "$*" | awk -v x="$x" '{ s = e = x + 1; while (s > 1 && substr($0, s - 1, 1) != " ") s--; while (e <= length($0) && substr($0, e, 1) != " ") e++; print substr($0, s, e - s) }' \
+#       | sed -E "s/^[\"'(<[\`]+//; s/[]\"')>\`,;:.]+\$//; s/(:[0-9]+)+\$//")
+#   fi
+#   case $target in file://*) target=/${target#file://*/} ;; esac
+#   case $target in
+#     *.md | *.markdown | http*://*.md[?#]*) ;;
+#     *) return ;;
+#   esac
+#   "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} display-popup -c "$client" -d "$dir" -w 85% -h 85% -EE -e "MD=$target" 'glow -p -- "$MD"'
 # }
 #
 # "$@"
