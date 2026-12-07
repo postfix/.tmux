@@ -581,7 +581,8 @@ set -g @continuum-save-interval '15'
 #       ;;
 #   esac
 #   if [ "$viewer" = glow ]; then
-#     "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} display-popup -c "$client" -d "$dir" -w 85% -h 85% -EE -e "DOC=$target" 'glow -p "$DOC"'
+#     # wrap at the popup's width, not at the width set in glow.yml
+#     "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} display-popup -c "$client" -d "$dir" -w 85% -h 85% -EE -e "DOC=$target" 'glow -p -w "$(tput cols)" "$DOC"'
 #   else
 #     # a window, not a popup: tmux 3.5 drops Sixel images drawn in a popup
 #     "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} new-window -a -t "$window" -c "$dir" -e "DOC=$target" 'w3m -sixel "$DOC"'
