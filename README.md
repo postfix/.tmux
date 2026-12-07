@@ -53,7 +53,8 @@ Installation
     example vim)
   - images in panes through Sixel: tmux 3.4 and later draws Sixel images itself,
     so they stay in place when panes split or scroll; run tmux in a terminal
-    with Sixel support, such as [Foot] on Wayland. Keep `allow-passthrough` off:
+    with Sixel support, such as [Foot] on Wayland (`install.sh` installs a
+    `foot.ini`, see below). Keep `allow-passthrough` off:
     Sixel does not need it. kitty does not support Sixel, and its own image
     protocol breaks inside tmux
   - tpm and the plugins are bundled in `plugins/`: one install, no download
@@ -116,6 +117,13 @@ curl -fsSL "https://github.com/postfix/.tmux/raw/refs/heads/master/install.sh#$(
 
 The installer also copies the bundled `plugins/` folder (tpm and every plugin)
 into `~/.tmux/plugins`, merging with any plugins already there.
+
+It also installs `foot/foot.ini` as `~/.config/foot/foot.ini`, the [Foot]
+terminal config: the GNOME Terminal look (Ubuntu Mono 13 with colour emoji, its
+dark palette, 8 px padding, 100x30 characters, steady block cursor, 10000
+lines of scrollback) and a title bar styled like Adwaita Dark, because GNOME
+has no server-side window decorations. A different existing `foot.ini` is
+renamed with a timestamp first; Foot reads the new one in new windows.
 
 Then load the new configuration in a running tmux server with
 `tmux source ~/.tmux.conf`, or start tmux. Nothing is downloaded.

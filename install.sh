@@ -100,6 +100,21 @@ install() {
     printf '✅ Copied %s → %s\n' "${from/#"$HOME"/$tilde}" "${to/#"$HOME"/$tilde}" >&2
   done
 
+  # Foot terminal config (Sixel images in tmux), backed up like the tmux configs
+  if [ -f "$src/foot/foot.ini" ]; then
+    from="$src/foot/foot.ini" to="${XDG_CONFIG_HOME:-$HOME/.config}/foot/foot.ini"
+    if [ -f "$to" ] && ! cmp -s "$from" "$to"; then
+      if ! is_true "$DRY_RUN" && ! mv "$to" "$to.$now"; then
+        printf '❌ %s file exists, failed to back up → %s\n' "${to/#"$HOME"/$tilde}" "${to/#"$HOME"/$tilde}.$now" >&2 && exit 1
+      fi
+      printf '⚠️ %s file exists, made a backup → %s\n' "${to/#"$HOME"/$tilde}" "${to/#"$HOME"/$tilde}.$now" >&2
+    fi
+    if ! is_true "$DRY_RUN" && ! { mkdir -p "$(dirname "$to")" && cp "$from" "$to"; }; then
+      printf '❌ Failed to copy %s → %s\n' "${from/#"$HOME"/$tilde}" "${to/#"$HOME"/$tilde}" >&2 && exit 1
+    fi
+    printf '✅ Copied %s → %s\n' "${from/#"$HOME"/$tilde}" "${to/#"$HOME"/$tilde}" >&2
+  fi
+
   # bundled tpm + plugins: merged into ~/.tmux/plugins so other plugins stay
   if [ -d "$src/plugins" ]; then
     if ! is_true "$DRY_RUN" && ! { mkdir -p "$HOME/.tmux/plugins" && cp -a "$src/plugins/." "$HOME/.tmux/plugins/"; }; then

@@ -6,3 +6,4 @@
 .tmux.conf eol=lf
 .tmux.conf.local eol=lf
 install.sh eol=lf
+foot/foot.ini eol=lf
