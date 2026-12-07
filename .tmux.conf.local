@@ -426,8 +426,8 @@ tmux_conf_urlscan_options="--compact --dedupe"
 set -g mouse on
 set -g mode-keys vi
 
-# also fill PRIMARY (middle-click paste) on vi-mode p
-bind -T copy-mode-vi p send -X copy-pipe-and-cancel 'sh -c "xclip -i -selection clipboard; xclip -i -selection primary"' #!important
+# also fill PRIMARY (middle-click paste) on vi-mode p; macOS has only pbcopy
+bind -T copy-mode-vi p send -X copy-pipe-and-cancel 'if command -v pbcopy >/dev/null 2>&1; then pbcopy; else sh -c "xclip -i -selection clipboard; xclip -i -selection primary"; fi' #!important
 
 # true colour for 256-colour terminals (GNOME Terminal, VTE, ...): without it tmux
 # rounds the palette to the nearest of 256 colours and pale yellow turns pink;

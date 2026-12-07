@@ -59,7 +59,8 @@ Installation
     protocol breaks inside tmux
   - tpm and the plugins are bundled in `plugins/`: one install, no download
 
-**Requirements of this fork** (Debian package names)
+**Requirements of this fork** (Debian package names; `install.sh` installs
+them, see "Dependencies" below)
 
 | Tool | Package | Used by | Without it |
 |---|---|---|---|
@@ -94,6 +95,46 @@ $ chafa -f sixels ~/Pictures/photo.jpg
 ```
 
 [Foot]: https://codeberg.org/dnkl/foot
+
+**Dependencies**
+
+`install.sh` installs the missing tools from the table above before it installs
+the configuration (on Debian / Ubuntu `sudo` asks for your password):
+
+  - Debian / Ubuntu: `apt-get update`, then `apt-get install` of the missing
+    packages. The desktop packages (`xclip`, `xsel`, `foot` and the fonts in
+    `foot.ini`: `fonts-ubuntu`, `fonts-noto-color-emoji`, `fonts-cantarell`)
+    are installed only in a graphical session (`DISPLAY` or `WAYLAND_DISPLAY`
+    set), so a server over SSH gets only the terminal tools.
+  - macOS: Homebrew (`brew install tmux git glow w3m libsixel chafa jq
+    python`); perl, less, lsof, iostat and `pbcopy` come with macOS.
+
+It never stops because of a package: whatever it cannot install is listed at the
+end under "Install by hand", for example:
+
+  - `nvidia-smi`, which comes with the NVIDIA driver (only for the GPU fields)
+  - a package your apt sources do not have, such as `glow` on older Ubuntu
+    releases ([glow installation](https://github.com/charmbracelet/glow#installation))
+  - the desktop packages, when run without a graphical session
+  - Homebrew itself on macOS (<https://brew.sh>), then run `install.sh` again
+  - on macOS, a terminal that shows Sixel images in tmux: iTerm2 3.5 or later,
+    or WezTerm (`brew install --cask iterm2`)
+
+`INSTALL_DEPS=false ./install.sh` skips this step; `DRY_RUN=true` prints the
+install commands without running them.
+
+**macOS**
+
+The configuration works on macOS with these differences:
+
+  - `foot.ini` is not installed (Foot is Linux only); use iTerm2 3.5+ or
+    WezTerm for Sixel images
+  - copying goes to the macOS clipboard through `pbcopy`, including `p` in vi
+    copy mode (there is no middle-click selection)
+  - tmux-cpu shows CPU usage (from the built-in `iostat`); the CPU temperature
+    and GPU fields stay empty
+  - Ctrl + click on HTML depends on Homebrew's `w3m` showing images with
+    `-sixel`; this has not been tried on macOS, so pages may show text only
 
 **Installation**
 

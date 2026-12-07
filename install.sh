@@ -18,12 +18,6 @@ if [ -z "$BASH_VERSION" ]; then
   printf '❌ This installation script requires bash\n' >&2 && exit 1
 fi
 
-for cmd in tmux git perl sed awk; do
-  if ! command -v "$cmd" > /dev/null 2>&1; then
-    printf '❌ %s is not installed\n' "$cmd" >&2 && exit 1
-  fi
-done
-
 is_true() {
   case "$1" in
     true|yes|1)
@@ -35,12 +29,91 @@ is_true() {
   esac
 }
 
+# collects what install_dependencies cannot install, printed at the end
+by_hand() {
+  BY_HAND="$BY_HAND   • $1"$'\n'
+}
+
+# Installs the tools the configuration uses, only the missing ones: apt on
+# Debian / Ubuntu, Homebrew on macOS. Never stops the installation: anything it
+# cannot install goes to the "install by hand" list. INSTALL_DEPS=false skips it.
+install_dependencies() {
+  is_true "${INSTALL_DEPS:-true}" || return 0
+  local pkg pkgs desktop missing= available=
+  case "$(uname -s)" in
+    Darwin)
+      # perl, less, lsof and iostat come with macOS; pbcopy is the clipboard
+      pkgs="tmux git glow w3m libsixel chafa jq python"
+      if ! command -v brew > /dev/null 2>&1; then
+        by_hand "Homebrew (https://brew.sh), then run install.sh again; it installs: $pkgs"
+      else
+        for pkg in $pkgs; do
+          brew list --versions "$pkg" > /dev/null 2>&1 || missing="$missing $pkg"
+        done
+        if [ -n "$missing" ]; then
+          printf '📦 brew install%s\n' "$missing" >&2
+          is_true "$DRY_RUN" || brew install $missing || by_hand "brew install$missing (failed above)"
+        fi
+      fi
+      by_hand "a terminal that shows Sixel images in tmux: iTerm2 3.5+ or WezTerm (brew install --cask iterm2)"
+      ;;
+    Linux)
+      if ! command -v apt-get > /dev/null 2>&1; then
+        by_hand "no apt-get: install the tools in README.md's requirements table with your package manager"
+        return 0
+      fi
+      pkgs="tmux git perl less lsof jq python3 sysstat lm-sensors glow w3m libsixel-bin chafa"
+      desktop="xclip xsel foot fonts-ubuntu fonts-noto-color-emoji fonts-cantarell"
+      if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
+        pkgs="$pkgs $desktop"
+      else
+        by_hand "on a desktop: $desktop (clipboard, Foot terminal and its fonts; skipped: no graphical session)"
+      fi
+      for pkg in $pkgs; do
+        dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q 'ok installed' || missing="$missing $pkg"
+      done
+      [ -n "$missing" ] || return 0
+      if ! command -v sudo > /dev/null 2>&1; then
+        by_hand "as root: apt-get update && apt-get install$missing"
+        return 0
+      fi
+      is_true "$DRY_RUN" || sudo apt-get update -qq || by_hand "sudo apt-get update (failed above)"
+      for pkg in $missing; do
+        if apt-cache show "$pkg" > /dev/null 2>&1; then
+          available="$available $pkg"
+        elif [ "$pkg" = glow ]; then
+          by_hand "glow: not in your apt sources, see https://github.com/charmbracelet/glow#installation"
+        else
+          by_hand "$pkg: not in your apt sources"
+        fi
+      done
+      if [ -n "$available" ]; then
+        printf '📦 sudo apt-get install -y%s\n' "$available" >&2
+        is_true "$DRY_RUN" || sudo apt-get install -y $available || by_hand "sudo apt-get install$available (failed above)"
+      fi
+      command -v nvidia-smi > /dev/null 2>&1 ||
+        by_hand "nvidia-smi: comes with the NVIDIA driver; only for the GPU fields, on a machine with an NVIDIA GPU"
+      ;;
+    *)
+      by_hand "install the tools in README.md's requirements table with your package manager"
+      ;;
+  esac
+}
+
 # Installs plain copies of .tmux.conf and .tmux.conf.local into $HOME.
 # Never moves ~/.tmux (tpm plugins live there) and never talks to a running tmux
 # server, so open sessions and tmux-resurrect saves are left alone.
 install() {
   printf '🎢 Installing Oh my tmux! Buckle up!\n' >&2
   printf '\n' >&2
+  BY_HAND=
+  install_dependencies
+
+  for cmd in tmux git perl sed awk; do
+    if ! command -v "$cmd" > /dev/null 2>&1; then
+      printf '❌ %s is not installed\n' "$cmd" >&2 && exit 1
+    fi
+  done
   now="$(date +'%Y%m%d%H%M%S').$$"
   tilde=${HOME:+'~'}
 
@@ -100,8 +173,9 @@ install() {
     printf '✅ Copied %s → %s\n' "${from/#"$HOME"/$tilde}" "${to/#"$HOME"/$tilde}" >&2
   done
 
-  # Foot terminal config (Sixel images in tmux), backed up like the tmux configs
-  if [ -f "$src/foot/foot.ini" ]; then
+  # Foot terminal config (Sixel images in tmux, Linux only), backed up like the
+  # tmux configs
+  if [ -f "$src/foot/foot.ini" ] && [ "$(uname -s)" = Linux ]; then
     from="$src/foot/foot.ini" to="${XDG_CONFIG_HOME:-$HOME/.config}/foot/foot.ini"
     if [ -f "$to" ] && ! cmp -s "$from" "$to"; then
       if ! is_true "$DRY_RUN" && ! mv "$to" "$to.$now"; then
@@ -128,6 +202,10 @@ install() {
   printf '   Running tmux servers were not touched. To load the new config:\n' >&2
   printf '     • in a running server: tmux source ~/.tmux.conf\n' >&2
   printf '     • or start tmux; plugins are already installed, nothing is downloaded\n' >&2
+  if [ -n "$BY_HAND" ]; then
+    printf '\n' >&2
+    printf '👉 Install by hand:\n%s' "$BY_HAND" >&2
+  fi
 }
 
 if [ -p /dev/stdin ]; then
@@ -150,7 +228,7 @@ if [ -p /dev/stdin ]; then
       printf '# https://github.com/gpakosz/.tmux\n'
       printf '\n'
 
-      declare -f install
+      declare -f is_true by_hand install_dependencies install
     }
 
     while :; do
