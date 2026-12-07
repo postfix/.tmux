@@ -100,8 +100,9 @@ install_dependencies() {
   esac
 }
 
-# Installs plain copies of .tmux.conf and .tmux.conf.local into $HOME.
-# Never moves ~/.tmux (tpm plugins live there) and never talks to a running tmux
+# Installs the missing dependencies, then plain copies of .tmux.conf and
+# .tmux.conf.local into $HOME, the bundled plugins into ~/.tmux/plugins and, on
+# Linux, foot/foot.ini into ~/.config/foot. Never moves ~/.tmux (tpm plugins live there) and never talks to a running tmux
 # server, so open sessions and tmux-resurrect saves are left alone.
 install() {
   printf '🎢 Installing Oh my tmux! Buckle up!\n' >&2

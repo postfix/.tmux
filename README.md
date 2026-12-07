@@ -22,14 +22,15 @@ Installation
   - awk, perl (optionally with Time::HiRes support for sub-second timestamps),
     grep, and sed
   - Outside of tmux, the `TERM` environment variable must be set to
-    `xterm-256color`
+    `xterm-256color` (Foot's own `TERM=foot` works too)
 
 **What this fork adds**
 
   - plugins in `.tmux.conf.local`: tmux-resurrect, tmux-continuum (saves every
     15 minutes, restores when tmux starts), tmux-assistant-resurrect and
     tmux-cpu (CPU / GPU in the status line)
-  - vi copy mode, mouse on, copying to the system clipboard (xsel or xclip)
+  - vi copy mode, mouse on, copying to the system clipboard (xsel or xclip,
+    pbcopy on macOS)
   - `<prefix> ?` (or `<prefix> /`) opens a cheat sheet popup with the key bindings (`q` closes
     it); tmux's full key list stays at `<prefix> :list-keys`
   - a calm status line palette (Catppuccin Mocha tones: dark greys, blue and
@@ -59,25 +60,26 @@ Installation
     protocol breaks inside tmux
   - tpm and the plugins are bundled in `plugins/`: one install, no download
 
-**Requirements of this fork** (Debian package names; `install.sh` installs
-them, see "Dependencies" below)
+**Requirements of this fork** (`install.sh` installs them, see "Dependencies"
+below)
 
-| Tool | Package | Used by | Without it |
-|---|---|---|---|
-| `git` | git | `curl \| bash` install (clones this repository) | use a checkout instead |
-| `xsel` or `xclip` | xsel / xclip | copy to the system clipboard | copies stay inside tmux |
-| `xclip` | xclip | `p` in vi copy mode (clipboard + middle-click selection) | that key fails |
-| `less` | less | `<prefix> ?` cheat sheet popup | popup closes at once |
-| `glow` | glow | Ctrl + click on a `.md` path or URL opens it in a popup | popup shows "glow: not found" |
-| `w3m` | w3m | Ctrl + click on a `.html` path or URL opens it in a window | the window closes at once |
-| `img2sixel` | libsixel-bin | images in that w3m window | no images, text only |
-| `foot` | foot | terminal for Sixel images in panes (any Sixel terminal works) | no images; text works as before |
-| `chafa` | chafa | showing an image in a pane: `chafa -f sixels photo.jpg` | use another Sixel image viewer |
-| `lsof` | lsof | finding the tmux binary | falls back to `/proc`, works on Linux |
-| `jq`, `python3` | jq, python3 | tmux-assistant-resurrect | assistant sessions are not saved or restored |
-| `sensors` | lm-sensors | tmux-cpu `#{cpu_temp}` (averages the AMD `Tccd` / Intel `Core` readings) | CPU temperature is empty |
-| `nvidia-smi` | nvidia driver | tmux-cpu `#{gpu_percentage}` `#{gpu_temp}` | GPU fields are empty |
-| `iostat` | sysstat | tmux-cpu `#{cpu_percentage}` | falls back to `sar`, then a rougher `ps` estimate |
+| Tool | Debian / Ubuntu | macOS (Homebrew) | Used by | Without it |
+|---|---|---|---|---|
+| `git` | git | git | `curl \| bash` install (clones this repository) | use a checkout instead |
+| `xsel` or `xclip` | xsel / xclip | built in (`pbcopy`) | copy to the system clipboard | copies stay inside tmux |
+| `xclip` | xclip | built in (`pbcopy`) | `p` in vi copy mode (clipboard + middle-click selection) | that key fails |
+| `less` | less | built in | `<prefix> ?` cheat sheet popup | popup closes at once |
+| `glow` | glow | glow | Ctrl + click on a `.md` path or URL opens it in a popup | popup shows "glow: not found" |
+| `w3m` | w3m | w3m | Ctrl + click on a `.html` path or URL opens it in a window | the window closes at once |
+| `img2sixel` | libsixel-bin | libsixel | images in that w3m window | no images, text only |
+| `foot` | foot | none: iTerm2 3.5+ or WezTerm, by hand | terminal for Sixel images in panes (any Sixel terminal works) | no images; text works as before |
+| fonts | fonts-ubuntu, fonts-noto-color-emoji, fonts-cantarell | none | the fonts in `foot.ini` (terminal, emoji, title bar) | Foot falls back to other fonts |
+| `chafa` | chafa | chafa | showing an image in a pane: `chafa -f sixels photo.jpg` | use another Sixel image viewer |
+| `lsof` | lsof | built in | finding the tmux binary | falls back to `/proc`, works on Linux |
+| `jq`, `python3` | jq, python3 | jq, python | tmux-assistant-resurrect | assistant sessions are not saved or restored |
+| `sensors` | lm-sensors | none | tmux-cpu `#{cpu_temp}` (averages the AMD `Tccd` / Intel `Core` readings) | CPU temperature is empty |
+| `nvidia-smi` | NVIDIA driver, by hand | none | tmux-cpu `#{gpu_percentage}` `#{gpu_temp}` | GPU fields are empty |
+| `iostat` | sysstat | built in | tmux-cpu `#{cpu_percentage}` | falls back to `sar`, then a rougher `ps` estimate |
 
 Check what is installed:
 ```
@@ -138,14 +140,15 @@ The configuration works on macOS with these differences:
 
 **Installation**
 
-The installer copies `.tmux.conf` and `.tmux.conf.local` into your home
+The installer first installs the missing dependencies (see "Dependencies"
+above), then copies `.tmux.conf` and `.tmux.conf.local` into your home
 directory as plain files. An existing `~/.tmux.conf`, `~/.tmux.conf.local` or
 `~/.config/tmux/tmux.conf` is renamed with a timestamp first. It never moves
 `~/.tmux` (where tpm keeps the plugins) and never touches a running tmux
 server, so open sessions and tmux-resurrect saves are left alone. It is safe to
 run from inside tmux.
 
-From a checkout (installs that checkout, nothing is downloaded):
+From a checkout (installs that checkout; only missing packages are downloaded):
 ```
 $ git clone --single-branch https://github.com/postfix/.tmux.git ~/WorkSpace/.tmux
 $ ~/WorkSpace/.tmux/install.sh
@@ -159,7 +162,7 @@ curl -fsSL "https://github.com/postfix/.tmux/raw/refs/heads/master/install.sh#$(
 The installer also copies the bundled `plugins/` folder (tpm and every plugin)
 into `~/.tmux/plugins`, merging with any plugins already there.
 
-It also installs `foot/foot.ini` as `~/.config/foot/foot.ini`, the [Foot]
+On Linux it also installs `foot/foot.ini` as `~/.config/foot/foot.ini`, the [Foot]
 terminal config: the GNOME Terminal look (Ubuntu Mono 13 with colour emoji, its
 dark palette, 8 px padding, 100x30 characters, steady block cursor, 10000
 lines of scrollback) and a title bar styled like Adwaita Dark, because GNOME
@@ -167,7 +170,8 @@ has no server-side window decorations. A different existing `foot.ini` is
 renamed with a timestamp first; Foot reads the new one in new windows.
 
 Then load the new configuration in a running tmux server with
-`tmux source ~/.tmux.conf`, or start tmux. Nothing is downloaded.
+`tmux source ~/.tmux.conf`, or start tmux. The plugins are already in place,
+so tmux downloads nothing.
 
 To update a plugin, replace its folder in `plugins/` with a fresh copy from its
 upstream repository (without the `.git` folder), commit, and run `install.sh`.
