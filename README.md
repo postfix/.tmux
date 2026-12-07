@@ -41,10 +41,12 @@ Installation
     reattach to get it
   - `<prefix> n` / `<prefix> p` switch to the next / previous window again
     (Oh my tmux! unbinds them); paste stays on `<prefix> ]`
-  - Ctrl + left click on a Markdown file or URL renders it with `glow` in a
-    popup (`q` closes it): plain paths such as `docs/README.md`, `rg` / `grep`
-    output such as `docs/README.md:12:3`, `http(s)://…/x.md` URLs and OSC 8
-    links (`file://` included); relative paths are read from the pane's current
+  - Ctrl + left click on a Markdown or HTML file or URL opens it in a popup:
+    `.md` / `.markdown` in `glow` (`q` closes it), `.html` / `.htm` in `w3m`
+    (`Q` closes it, `q` asks first). It finds plain paths such as
+    `docs/README.md`, `rg` / `grep` output such as `docs/README.md:12:3`,
+    `http(s)://…/x.md` or `…/x.html` URLs and OSC 8 links (`file://`
+    included); relative paths are read from the pane's current
     directory. Ctrl + click is no longer passed to programs in the pane (for
     example vim)
   - images in panes through Sixel: tmux 3.4 and later draws Sixel images itself,
@@ -63,6 +65,7 @@ Installation
 | `xclip` | xclip | `p` in vi copy mode (clipboard + middle-click selection) | that key fails |
 | `less` | less | `<prefix> ?` cheat sheet popup | popup closes at once |
 | `glow` | glow | Ctrl + click on a `.md` path or URL opens it in a popup | popup shows "glow: not found" |
+| `w3m` | w3m | Ctrl + click on a `.html` path or URL opens it in a popup | popup shows "w3m: not found" |
 | `foot` | foot | terminal for Sixel images in panes (any Sixel terminal works) | no images; text works as before |
 | `chafa` | chafa | showing an image in a pane: `chafa -f sixels photo.jpg` | use another Sixel image viewer |
 | `lsof` | lsof | finding the tmux binary | falls back to `/proc`, works on Linux |
@@ -73,7 +76,7 @@ Installation
 
 Check what is installed:
 ```
-$ for c in git xsel xclip less glow foot chafa lsof jq python3 sensors nvidia-smi iostat; do printf '%-11s %s\n' "$c" "$(command -v "$c" || echo MISSING)"; done
+$ for c in git xsel xclip less glow w3m foot chafa lsof jq python3 sensors nvidia-smi iostat; do printf '%-11s %s\n' "$c" "$(command -v "$c" || echo MISSING)"; done
 ```
 
 If a plugin is broken in `~/.tmux/plugins`, run `install.sh` again: it copies

@@ -439,10 +439,11 @@ set -s 'terminal-features[100]' '*256col*:RGB'
 bind n next-window
 bind p previous-window
 
-# Ctrl + left click on a Markdown file or URL renders it with glow in a popup
-# (q closes it); _md_popup at the bottom of this file finds the path under the
-# mouse, because #{mouse_word} stops at the '.' and '/' in word-separators
-bind -n C-MouseDown1Pane run -b "cut -c3- \"\$TMUX_CONF_LOCAL\" | sh -s _md_popup '#{client_name}' \"\"#{q:pane_current_path} '#{mouse_x}' \"\"#{q:mouse_hyperlink} \"\"#{q:mouse_line}"
+# Ctrl + left click on a Markdown or HTML file or URL opens it in a popup: glow
+# for Markdown (q closes it), w3m for HTML (Q closes it); _doc_popup at the
+# bottom of this file finds the path under the mouse, because #{mouse_word}
+# stops at the '.' and '/' in word-separators
+bind -n C-MouseDown1Pane run -b "cut -c3- \"\$TMUX_CONF_LOCAL\" | sh -s _doc_popup '#{client_name}' \"\"#{q:pane_current_path} '#{mouse_x}' \"\"#{q:mouse_hyperlink} \"\"#{q:mouse_line}"
 
 # copy-mode search highlights in the same palette (tmux defaults are cyan / magenta)
 set -gw copy-mode-match-style "fg=#cdd6f4,bg=#45475a"
@@ -550,8 +551,8 @@ set -g @continuum-save-interval '15'
 #   sleep 300                                         # sleep for 5 minutes, throttle network requests whatever the value of status-interval
 # }
 #
-# # usage: _md_popup <client> <pane path> <mouse x> <hyperlink> <line under mouse>
-# _md_popup() {
+# # usage: _doc_popup <client> <pane path> <mouse x> <hyperlink> <line under mouse>
+# _doc_popup() {
 #   client=$1 dir=$2 x=$3 target=$4
 #   shift 4
 #   if [ -z "$target" ]; then
@@ -562,11 +563,13 @@ set -g @continuum-save-interval '15'
 #       | sed -E "s/^[\"'(<[\`]+//; s/[]\"')>\`,;:.]+\$//; s/(:[0-9]+)+\$//")
 #   fi
 #   case $target in file://*) target=/${target#file://*/} ;; esac
+#   case $target in -*) target=./$target ;; esac   # never read as an option
 #   case $target in
-#     *.md | *.markdown | http*://*.md[?#]*) ;;
+#     *.md | *.markdown | http*://*.md[?#]*) viewer='glow -p "$DOC"' ;;
+#     *.html | *.htm | http*://*.html[?#]* | http*://*.htm[?#]*) viewer='w3m "$DOC"' ;;
 #     *) return ;;
 #   esac
-#   "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} display-popup -c "$client" -d "$dir" -w 85% -h 85% -EE -e "MD=$target" 'glow -p -- "$MD"'
+#   "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} display-popup -c "$client" -d "$dir" -w 85% -h 85% -EE -e "DOC=$target" "$viewer"
 # }
 #
 # "$@"
