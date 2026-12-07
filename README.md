@@ -33,7 +33,25 @@ Installation
   - `<prefix> ?` (or `<prefix> /`) opens a cheat sheet popup with the key bindings (`q` closes
     it); tmux's full key list stays at `<prefix> :list-keys`
   - a calm status line palette (Catppuccin Mocha tones: dark greys, blue and
-    lavender accents), set by `tmux_conf_theme_colour_*` in `.tmux.conf.local`
+    lavender accents), set by `tmux_conf_theme_colour_*` in `.tmux.conf.local`,
+    with muted copy-mode selection and search highlight colours
+  - true colour in 256-colour terminals (GNOME Terminal and other VTE
+    terminals): without it tmux rounds colours to the 256-colour palette; a
+    terminal window attached before the config loaded needs a detach and
+    reattach to get it
+  - `<prefix> n` / `<prefix> p` switch to the next / previous window again
+    (Oh my tmux! unbinds them); paste stays on `<prefix> ]`
+  - Ctrl + left click on a Markdown file or URL renders it with `glow` in a
+    popup (`q` closes it): plain paths such as `docs/README.md`, `rg` / `grep`
+    output such as `docs/README.md:12:3`, `http(s)://…/x.md` URLs and OSC 8
+    links (`file://` included); relative paths are read from the pane's current
+    directory. Ctrl + click is no longer passed to programs in the pane (for
+    example vim)
+  - images in panes through Sixel: tmux 3.4 and later draws Sixel images itself,
+    so they stay in place when panes split or scroll; run tmux in a terminal
+    with Sixel support, such as [Foot] on Wayland. Keep `allow-passthrough` off:
+    Sixel does not need it. kitty does not support Sixel, and its own image
+    protocol breaks inside tmux
   - tpm and the plugins are bundled in `plugins/`: one install, no download
 
 **Requirements of this fork** (Debian package names)
@@ -45,6 +63,8 @@ Installation
 | `xclip` | xclip | `p` in vi copy mode (clipboard + middle-click selection) | that key fails |
 | `less` | less | `<prefix> ?` cheat sheet popup | popup closes at once |
 | `glow` | glow | Ctrl + click on a `.md` path or URL opens it in a popup | popup shows "glow: not found" |
+| `foot` | foot | terminal for Sixel images in panes (any Sixel terminal works) | no images; text works as before |
+| `chafa` | chafa | showing an image in a pane: `chafa -f sixels photo.jpg` | use another Sixel image viewer |
 | `lsof` | lsof | finding the tmux binary | falls back to `/proc`, works on Linux |
 | `jq`, `python3` | jq, python3 | tmux-assistant-resurrect | assistant sessions are not saved or restored |
 | `sensors` | lm-sensors | tmux-cpu `#{cpu_temp}` (averages the AMD `Tccd` / Intel `Core` readings) | CPU temperature is empty |
@@ -53,11 +73,20 @@ Installation
 
 Check what is installed:
 ```
-$ for c in git xsel xclip less lsof jq python3 sensors nvidia-smi iostat; do printf '%-11s %s\n' "$c" "$(command -v "$c" || echo MISSING)"; done
+$ for c in git xsel xclip less glow foot chafa lsof jq python3 sensors nvidia-smi iostat; do printf '%-11s %s\n' "$c" "$(command -v "$c" || echo MISSING)"; done
 ```
 
 If a plugin is broken in `~/.tmux/plugins`, run `install.sh` again: it copies
 the bundled version over it.
+
+To check that images work, run this in a Foot window inside tmux. tmux reports
+features per terminal window, so the list must include `sixel` (and `RGB`):
+```
+$ tmux display -p '#{client_termfeatures}'
+$ chafa -f sixels ~/Pictures/photo.jpg
+```
+
+[Foot]: https://codeberg.org/dnkl/foot
 
 **Installation**
 
