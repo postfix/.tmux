@@ -157,3 +157,11 @@ execute_hook() {
 		eval "$hook $args"
 	fi
 }
+
+# Name of the most recently active non-control client, or nothing. Commands
+# that name no client can resolve to a litty control client; callers pass
+# ${rc:+-c "$rc"} so they act on the real client (or on the default if none).
+real_client() {
+	tmux list-clients -f '#{?client_control_mode,0,1}' -F '#{client_activity} #{client_name}' |
+		sort -rn | head -1 | cut -d' ' -f2-
+}

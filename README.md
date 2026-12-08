@@ -8,6 +8,20 @@
 
 ˗ˏˋ ★ ˎˊ˗ My self-contained, pretty and versatile tmux configuration, made with ❤️ ˗ˏˋ ★ ˎˊ˗
 
+**mydots**: my terminal dotfiles in one repository. The tmux configuration
+(a fork of [Oh my tmux!](https://github.com/gpakosz/.tmux), described below)
+plus the configs of the tools it works with, each in its own folder:
+
+| Folder | Installed as | What |
+|---|---|---|
+| `.tmux.conf`, `.tmux.conf.local`, `plugins/` | `~/.tmux.conf`, `~/.tmux.conf.local`, `~/.tmux/plugins` | tmux |
+| `vim/vimrc` | `~/.vimrc` | vim: syntax highlighting, Catppuccin Mocha colours, IDE comforts, no plugins |
+| `w3m/config` | `~/.w3m/config` | w3m: Sixel images, `q` quits without asking |
+| `glow/glow.yml` | `~/.config/glow/glow.yml` (Linux) | glow: Markdown viewer settings |
+| `foot/foot.ini` | `~/.config/foot/foot.ini` (Linux) | Foot terminal: GNOME Terminal look, Sixel images |
+
+`install.sh` installs all of them, and the tools they need (see "Installation").
+
 <p align="center">
   <img alt="Oh my tmux! status line with the Catppuccin Mocha palette" src=".logo/screenshot.png">
 </p>
@@ -42,23 +56,47 @@ Installation
     reattach to get it
   - `<prefix> n` / `<prefix> p` switch to the next / previous window again
     (Oh my tmux! unbinds them); paste stays on `<prefix> ]`
-  - Ctrl + left click on a Markdown or HTML file or URL opens it:
-    `.md` / `.markdown` in a `glow` popup (`q` closes it), `.html` / `.htm` in
-    `w3m` with Sixel images in a new window (`Q` closes it, `q` asks first;
-    tmux drops Sixel images drawn in a popup, so HTML gets a window). It finds
-    plain paths such as `docs/README.md`, `rg` / `grep` output such as
-    `docs/README.md:12:3`, `http(s)://…/x.md` or `…/x.html` URLs and OSC 8
-    links (`file://` included); relative paths are read from the pane's
-    current directory, and a missing file shows "no such file" in the status
-    line. Ctrl + click is no longer passed to programs in the pane (for
-    example vim)
+  - Ctrl + left click on a file or URL opens it:
+      - `.md` / `.markdown` in a `glow` popup (`q` closes it)
+      - `.html` / `.htm` in `w3m` with Sixel images in a new window (`q`
+        closes it; tmux drops Sixel images drawn in a popup, so HTML gets a
+        window)
+      - any other text file (source code in any language, configs, logs,
+        `Makefile`, …) in `vim` in a new window (`:q` closes it). A
+        `path:line:col` from `rg`, `grep` or a compiler, such as
+        `src/main.rs:42:7`, opens at that line and column. Binary files are
+        skipped (checked with `file`)
+
+    It finds plain paths such as `docs/README.md`, `http(s)://…/x.md` or
+    `…/x.html` URLs and OSC 8 links (`file://` included); relative paths are
+    read from the pane's current directory. A missing `.md` / `.html` file
+    shows "no such file" in the status line; clicking any other word that is
+    not a file does nothing. Ctrl + click is no longer passed to programs in
+    the pane (for example vim); inside vim, Ctrl + click on a file name opens
+    that file in another window
+  - vim (`vim/vimrc`, built-in features only, no plugins): syntax highlighting
+    in Catppuccin Mocha true colour (falls back to the built-in `habamax` in
+    256-colour terminals), line numbers, highlighted cursor line, mouse
+    (beyond column 223 too), smart indent with 4 spaces (file types such as
+    Makefiles keep their own), bracket matching and `%` jumps (matchit),
+    incremental search ignoring case until you type a capital (`Ctrl-L` clears
+    the highlight), a status line with mode, file, type, encoding and
+    line:column, visible tabs and trailing spaces, persistent undo in
+    `~/.vim/undo`, and a file tree on the left with `Space e` (netrw)
   - images in panes through Sixel: tmux 3.4 and later draws Sixel images itself,
     so they stay in place when panes split or scroll; run tmux in a terminal
     with Sixel support, such as [Foot] on Wayland (`install.sh` installs a
     `foot.ini`, see below). Keep `allow-passthrough` off:
     Sixel does not need it. kitty does not support Sixel, and its own image
     protocol breaks inside tmux
-  - tpm and the plugins are bundled in `plugins/`: one install, no download
+  - tpm and the plugins are bundled in `plugins/`: one install, no download.
+    tmux-resurrect and tmux-assistant-resurrect are the patched forks
+    [postfix/tmux-resurrect](https://github.com/postfix/tmux-resurrect) and
+    [postfix/tmux-assistant-resurrect](https://github.com/postfix/tmux-assistant-resurrect),
+    the ones litty uses: with tmux control-mode clients (`tmux -C`, used by
+    litty and iTerm2) resurrect acts on your own terminal instead of such a
+    client, and restored assistants wait for a real terminal instead of
+    treating that client as one. tmux-continuum, tmux-cpu and tpm are upstream
 
 **Requirements of this fork** (`install.sh` installs them, see "Dependencies"
 below)
@@ -71,6 +109,8 @@ below)
 | `less` | less | built in | `<prefix> ?` cheat sheet popup | popup closes at once |
 | `glow` | glow | glow | Ctrl + click on a `.md` path or URL opens it in a popup | popup shows "glow: not found" |
 | `w3m` | w3m | w3m | Ctrl + click on a `.html` path or URL opens it in a window | the window closes at once |
+| `vim` | vim (`vim-tiny` has no syntax highlighting) | built in | Ctrl + click on a text file opens it in a window; `vim/vimrc` | the window closes at once |
+| `file` | file | built in | Ctrl + click tells text files from binaries | clicks on text files do nothing |
 | `img2sixel` | libsixel-bin | libsixel | images in that w3m window | no images, text only |
 | `foot` | foot | none: iTerm2 3.5+ or WezTerm, by hand | terminal for Sixel images in panes (any Sixel terminal works) | no images; text works as before |
 | fonts | fonts-ubuntu, fonts-noto-color-emoji, fonts-cantarell | none | the fonts in `foot.ini` (terminal, emoji, title bar) | Foot falls back to other fonts |
@@ -83,11 +123,12 @@ below)
 
 Check what is installed:
 ```
-$ for c in git xsel xclip less glow w3m img2sixel foot chafa lsof jq python3 sensors nvidia-smi iostat; do printf '%-11s %s\n' "$c" "$(command -v "$c" || echo MISSING)"; done
+$ for c in git xsel xclip less glow w3m img2sixel vim file foot chafa lsof jq python3 sensors nvidia-smi iostat; do printf '%-11s %s\n' "$c" "$(command -v "$c" || echo MISSING)"; done
 ```
 
 If a plugin is broken in `~/.tmux/plugins`, run `install.sh` again: it copies
-the bundled version over it.
+the bundled version over it, unless that plugin is a git checkout (see
+"Installation").
 
 To check that images work, run this in a Foot window inside tmux. tmux reports
 features per terminal window, so the list must include `sixel` (and `RGB`):
@@ -131,6 +172,8 @@ The configuration works on macOS with these differences:
 
   - `foot.ini` is not installed (Foot is Linux only); use iTerm2 3.5+ or
     WezTerm for Sixel images
+  - `glow.yml` is not installed: glow on macOS reads its config from another
+    folder; the Ctrl + click popup passes the width itself
   - copying goes to the macOS clipboard through `pbcopy`, including `p` in vi
     copy mode (there is no middle-click selection)
   - tmux-cpu shows CPU usage (from the built-in `iostat`); the CPU temperature
@@ -150,24 +193,29 @@ run from inside tmux.
 
 From a checkout (installs that checkout; only missing packages are downloaded):
 ```
-$ git clone --single-branch https://github.com/postfix/.tmux.git ~/WorkSpace/.tmux
-$ ~/WorkSpace/.tmux/install.sh
+$ git clone --single-branch https://github.com/postfix/mydots.git ~/WorkSpace/mydots
+$ ~/WorkSpace/mydots/install.sh
 ```
 
-Without a checkout (clones into `~/.local/share/tmux/oh-my-tmux`):
+Without a checkout (clones into `~/.local/share/mydots`):
 ```
-curl -fsSL "https://github.com/postfix/.tmux/raw/refs/heads/master/install.sh#$(date +%s)" | bash
+curl -fsSL "https://github.com/postfix/mydots/raw/refs/heads/master/install.sh#$(date +%s)" | bash
 ```
 
 The installer also copies the bundled `plugins/` folder (tpm and every plugin)
-into `~/.tmux/plugins`, merging with any plugins already there.
+into `~/.tmux/plugins`, merging with any plugins already there. A plugin there
+that is a git checkout (it has a `.git` folder) is left alone, because copying
+over it would undo your own commits and edits; update it with git, and copy
+your changes into `plugins/` here so a fresh install gets them too.
 
-On Linux it also installs `foot/foot.ini` as `~/.config/foot/foot.ini`, the [Foot]
-terminal config: the GNOME Terminal look (Ubuntu Mono 13 with colour emoji, its
-dark palette, 8 px padding, 100x30 characters, steady block cursor, 10000
-lines of scrollback) and a title bar styled like Adwaita Dark, because GNOME
-has no server-side window decorations. A different existing `foot.ini` is
-renamed with a timestamp first; Foot reads the new one in new windows.
+It also installs `vim/vimrc` as `~/.vimrc` and `w3m/config` as `~/.w3m/config`,
+and on Linux `glow/glow.yml` as `~/.config/glow/glow.yml` and `foot/foot.ini` as
+`~/.config/foot/foot.ini`; a different existing file is renamed with a timestamp
+first, an identical one is left alone. `foot.ini` is the [Foot] terminal
+config: the GNOME Terminal look (Ubuntu Mono 13 with colour emoji, its dark
+palette, 8 px padding, 100x30 characters, steady block cursor, 10000 lines of
+scrollback) and a title bar styled like Adwaita Dark, because GNOME has no
+server-side window decorations; Foot reads it in new windows.
 
 Then load the new configuration in a running tmux server with
 `tmux source ~/.tmux.conf`, or start tmux. The plugins are already in place,
@@ -199,8 +247,8 @@ $ env -u TMUX TMUX_CONF=~/.tmux.conf TMUX_CONF_LOCAL=~/.cache/tmux-test.local tm
 ```
 `-L test` gives the test server its own socket, so your normal server is not
 affected. To try the checkout instead of the installed copy, use
-`TMUX_CONF=~/WorkSpace/.tmux/.tmux.conf` and add
-`-f ~/WorkSpace/.tmux/.tmux.conf` after `-L test`. Stop the test server with
+`TMUX_CONF=~/WorkSpace/mydots/.tmux.conf` and add
+`-f ~/WorkSpace/mydots/.tmux.conf` after `-L test`. Stop the test server with
 `tmux -L test kill-server`.
 
 🚨 **Put your customizations in `.tmux.conf.local`. Change the main

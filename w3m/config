@@ -1,0 +1,8 @@
+# w3m settings, installed as ~/.w3m/config
+# images inline through Sixel (img2sixel from libsixel-bin); tmux shows them in panes
+inline_img_protocol 2
+display_image 1
+auto_image 1
+# q quits without asking, like Q
+confirm_qq 0
+use_mouse 1

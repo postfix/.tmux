@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs install.sh against a throwaway HOME and checks it installs plain copies
 # into $HOME, backs up old configs, and leaves ~/.tmux (plugins) and any running
-# tmux server alone, and installs foot.ini (stdin mode clones the repository,
-# so it sees committed files only). Package managers are stand-ins that only
+# tmux server alone, and installs the Foot, glow, w3m and vim configs (stdin
+# mode clones the repository, so it sees committed files only). Package managers are stand-ins that only
 # log what they were asked to do. Usage: bash test-install.sh
 set -u
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -10,9 +10,12 @@ sandbox="$(dirname "$repo")/.$(basename "$repo")-scratch/test-install"
 rm -rf "$sandbox" && mkdir -p "$sandbox/home/.tmux/plugins/tmux-resurrect" "$sandbox/home/.config/tmux"
 h="$sandbox/home"
 echo keep > "$h/.tmux/plugins/tmux-resurrect/marker"
+# a plugin that is a git checkout holds the person's own commits and edits
+mkdir -p "$h/.tmux/plugins/tmux-cpu/.git" && echo mine > "$h/.tmux/plugins/tmux-cpu/cpu.tmux"
 echo old > "$h/.tmux.conf"
 echo keep > "$h/.config/tmux/other-file"
 mkdir -p "$h/.config/foot" && echo old-foot > "$h/.config/foot/foot.ini"
+echo old-vimrc > "$h/.vimrc"
 
 # stand-ins: FAKE_UNAME (uname -s), FAKE_INSTALLED ("all" or package list),
 # FAKE_UNAVAILABLE (packages apt does not have); calls are logged to $log
@@ -44,9 +47,16 @@ check "old ~/.tmux.conf backed up"              'grep -qx old "$h"/.tmux.conf.[0
 check "~/.tmux plugins untouched"               '[ -f "$h/.tmux/plugins/tmux-resurrect/marker" ]'
 check "~/.config/tmux untouched"                '[ -f "$h/.config/tmux/other-file" ]'
 check "bundled plugins installed"               '( for p in tpm/tpm tmux-resurrect/resurrect.tmux tmux-continuum/continuum.tmux tmux-cpu/cpu.tmux tmux-assistant-resurrect/tmux-assistant-resurrect.tmux; do [ -f "$h/.tmux/plugins/$p" ] || exit 1; done )'
-check "no oh-my-tmux clone made"                '[ ! -e "$h/.local/share/tmux/oh-my-tmux" ]'
+check "plugin git checkout left alone"          'grep -qx mine "$h/.tmux/plugins/tmux-cpu/cpu.tmux"'
+check "says it left the checkout alone"         'grep -q "tmux-cpu.*git checkout" "$sandbox/out.txt"'
+check "other plugins still updated"             'cmp -s "$h/.tmux/plugins/tpm/tpm" "$repo/plugins/tpm/tpm"'
+check "no mydots clone made"                     '[ ! -e "$h/.local/share/mydots" ]'
 check "foot.ini matches the repo"               'cmp -s "$h/.config/foot/foot.ini" "$repo/foot/foot.ini"'
 check "old foot.ini backed up"                  'grep -qx old-foot "$h"/.config/foot/foot.ini.[0-9]*'
+check "~/.vimrc matches the repo"               'cmp -s "$h/.vimrc" "$repo/vim/vimrc"'
+check "old ~/.vimrc backed up"                  'grep -qx old-vimrc "$h"/.vimrc.[0-9]*'
+check "~/.w3m/config matches the repo"          'cmp -s "$h/.w3m/config" "$repo/w3m/config"'
+check "glow.yml matches the repo"               'cmp -s "$h/.config/glow/glow.yml" "$repo/glow/glow.yml"'
 
 # script read from stdin (curl | bash) in a directory holding tmux configs:
 # must clone the repository, not treat that directory as the checkout
@@ -55,9 +65,9 @@ h2="$sandbox/home2"; mkdir -p "$h2"; echo old > "$h2/.tmux.conf"; echo old > "$h
   bash -s < "$repo/install.sh" >> "$sandbox/out.txt" 2>&1)
 rc=$?
 check "stdin mode exits 0"                      '[ "$rc" -eq 0 ]'
-check "stdin mode clones the repository"        '[ -f "$h2/.local/share/tmux/oh-my-tmux/.tmux.conf" ]'
-check "stdin mode installs the clone"           'cmp -s "$h2/.tmux.conf" "$h2/.local/share/tmux/oh-my-tmux/.tmux.conf"'
-check "stdin mode installs foot.ini"            'cmp -s "$h2/.config/foot/foot.ini" "$h2/.local/share/tmux/oh-my-tmux/foot/foot.ini"'
+check "stdin mode clones the repository"        '[ -f "$h2/.local/share/mydots/.tmux.conf" ]'
+check "stdin mode installs the clone"           'cmp -s "$h2/.tmux.conf" "$h2/.local/share/mydots/.tmux.conf"'
+check "stdin mode installs foot.ini"            'cmp -s "$h2/.config/foot/foot.ini" "$h2/.local/share/mydots/foot/foot.ini"'
 check "no foot.ini backup when none existed"    '! ls "$h2"/.config/foot/foot.ini.[0-9]* >/dev/null 2>&1'
 
 # dependencies: runs install.sh in a fresh HOME with the given environment,
@@ -73,12 +83,12 @@ logged() { grep -qxF -- "$1" "$log" 2>/dev/null; }
 deps WAYLAND_DISPLAY=wayland-0 FAKE_INSTALLED="tmux git" FAKE_UNAVAILABLE=glow
 check "debian: exits 0"                         '[ "$rc" -eq 0 ]'
 check "debian: refreshes the package lists"     'logged "sudo apt-get update -qq"'
-check "debian: installs what is missing"        'logged "sudo apt-get install -y perl less lsof jq python3 sysstat lm-sensors w3m libsixel-bin chafa xclip xsel foot fonts-ubuntu fonts-noto-color-emoji fonts-cantarell"'
+check "debian: installs what is missing"        'logged "sudo apt-get install -y perl less lsof jq python3 sysstat lm-sensors vim file w3m libsixel-bin chafa xclip xsel foot fonts-ubuntu fonts-noto-color-emoji fonts-cantarell"'
 check "debian: lists glow to install by hand"   'grep -q "glow.*charmbracelet/glow" <<< "$out"'
 check "debian: still installs the config"       '[ -f "$sandbox/deps/.tmux.conf" ] && [ -f "$sandbox/deps/.config/foot/foot.ini" ]'
 
 deps FAKE_INSTALLED="tmux git"
-check "debian, no desktop: skips desktop packages" 'logged "sudo apt-get install -y perl less lsof jq python3 sysstat lm-sensors glow w3m libsixel-bin chafa"'
+check "debian, no desktop: skips desktop packages" 'logged "sudo apt-get install -y perl less lsof jq python3 sysstat lm-sensors vim file glow w3m libsixel-bin chafa"'
 check "debian, no desktop: lists them by hand"  'grep -q "xclip xsel foot fonts-ubuntu" <<< "$out"'
 
 deps WAYLAND_DISPLAY=wayland-0 FAKE_INSTALLED=all
@@ -92,6 +102,8 @@ check "macos: exits 0"                          '[ "$rc" -eq 0 ]'
 check "macos: brew installs what is missing"    'logged "brew install tmux glow w3m libsixel chafa jq python"'
 check "macos: no apt"                           '! grep -q apt-get "$log"'
 check "macos: no foot.ini"                      '[ ! -e "$sandbox/deps/.config/foot/foot.ini" ] && [ -f "$sandbox/deps/.tmux.conf" ]'
+check "macos: no glow.yml"                      '[ ! -e "$sandbox/deps/.config/glow/glow.yml" ]'
+check "macos: vimrc and w3m config"             '[ -f "$sandbox/deps/.vimrc" ] && [ -f "$sandbox/deps/.w3m/config" ]'
 check "macos: suggests a Sixel terminal"        'grep -q "iTerm2" <<< "$out"'
 
 deps FAKE_UNAME=Darwin FAKE_INSTALLED=

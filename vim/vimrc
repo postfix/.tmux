@@ -1,0 +1,144 @@
+" mydots vimrc, installed as ~/.vimrc: built-in Vim features only, no plugins
+
+" Vim's own defaults (last cursor position, incremental search, mouse, ...),
+" which Vim skips once a ~/.vimrc exists
+unlet! skip_defaults_vim
+source $VIMRUNTIME/defaults.vim
+
+set encoding=utf-8
+let mapleader = ' '
+
+" -- editing --------------------------------------------------------------------
+set hidden                          " switch buffers without saving first
+set autoindent smartindent          " filetype indent rules come on top
+set expandtab shiftwidth=4 softtabstop=4 tabstop=8
+set splitright splitbelow
+set updatetime=300
+packadd! matchit                    " % jumps between if / else / end, tags, ...
+
+" -- looks ----------------------------------------------------------------------
+set number cursorline               " line numbers, highlighted current line
+set showmatch matchtime=2           " flash the matching bracket
+set laststatus=2 noshowmode
+set list listchars=tab:→\ ,trail:·,nbsp:␣
+set sidescrolloff=5
+set wildmode=longest:full,full
+
+" status line: file, flags | type, encoding, line:column, position
+set statusline=\ %{toupper(mode())}\ │\ %f%m%r%h%w%=%y\ %{&fileencoding?&fileencoding:&encoding}\ \ %l:%c\ \ %p%%\
+
+" -- mouse: also beyond column 223, inside tmux too -----------------------------
+set mouse=a
+if !has('nvim')
+  set ttymouse=sgr
+endif
+
+" -- search ---------------------------------------------------------------------
+set hlsearch ignorecase smartcase
+" Ctrl-L also clears the search highlight
+nnoremap <silent> <C-L> :nohlsearch<CR><C-L>
+
+" -- persistent undo, kept in ~/.vim/undo ----------------------------------------
+if has('persistent_undo')
+  let s:undodir = expand('~/.vim/undo')
+  if !isdirectory(s:undodir)
+    call mkdir(s:undodir, 'p', 0700)
+  endif
+  let &undodir = s:undodir
+  set undofile
+endif
+
+" -- file tree: <Space>e opens netrw on the left --------------------------------
+let g:netrw_banner = 0
+let g:netrw_liststyle = 3           " tree
+let g:netrw_winsize = 25
+let g:netrw_browse_split = 4        " open files in the window on the right
+nnoremap <silent> <Leader>e :Lexplore<CR>
+
+" -- colours: Catppuccin Mocha, like the tmux status line ------------------------
+" true colour inside tmux (TERM=tmux-256color) needs these two
+let &t_8f = "\<Esc>[38;2;%lu;%lu;%lum"
+let &t_8b = "\<Esc>[48;2;%lu;%lu;%lum"
+if has('termguicolors') && ($COLORTERM =~# 'truecolor\|24bit' || $TERM =~# 'foot\|direct')
+  set termguicolors
+endif
+set background=dark
+
+if !&termguicolors
+  colorscheme habamax               " built-in 256-colour scheme
+else
+  highlight clear
+  let g:colors_name = 'mydots'
+  let s:c = {
+        \ 'crust': '#11111b', 'mantle': '#181825', 'base': '#1e1e2e',
+        \ 'surface0': '#313244', 'surface1': '#45475a', 'surface2': '#585b70',
+        \ 'overlay0': '#6c7086', 'overlay1': '#7f849c', 'subtext0': '#a6adc8',
+        \ 'text': '#cdd6f4', 'lavender': '#b4befe', 'blue': '#89b4fa',
+        \ 'sapphire': '#74c7ec', 'sky': '#89dceb', 'teal': '#94e2d5',
+        \ 'green': '#a6e3a1', 'yellow': '#f9e2af', 'peach': '#fab387',
+        \ 'maroon': '#eba0ac', 'red': '#f38ba8', 'mauve': '#cba6f7',
+        \ 'pink': '#f5c2e7', 'flamingo': '#f2cdcd', 'NONE': 'NONE'}
+  " group, foreground, background, attributes
+  for [s:group, s:fg, s:bg, s:attr] in [
+        \ ['Normal',       'text',     'base',     'NONE'],
+        \ ['Comment',      'overlay1', 'NONE',     'italic'],
+        \ ['Constant',     'peach',    'NONE',     'NONE'],
+        \ ['String',       'green',    'NONE',     'NONE'],
+        \ ['Character',    'teal',     'NONE',     'NONE'],
+        \ ['Number',       'peach',    'NONE',     'NONE'],
+        \ ['Boolean',      'peach',    'NONE',     'NONE'],
+        \ ['Identifier',   'flamingo', 'NONE',     'NONE'],
+        \ ['Function',     'blue',     'NONE',     'NONE'],
+        \ ['Statement',    'mauve',    'NONE',     'NONE'],
+        \ ['Operator',     'sky',      'NONE',     'NONE'],
+        \ ['PreProc',      'pink',     'NONE',     'NONE'],
+        \ ['Type',         'yellow',   'NONE',     'NONE'],
+        \ ['Special',      'pink',     'NONE',     'NONE'],
+        \ ['Delimiter',    'overlay1', 'NONE',     'NONE'],
+        \ ['Underlined',   'blue',     'NONE',     'underline'],
+        \ ['Error',        'red',      'NONE',     'bold'],
+        \ ['Todo',         'base',     'yellow',   'bold'],
+        \ ['LineNr',       'surface2', 'NONE',     'NONE'],
+        \ ['CursorLineNr', 'lavender', 'NONE',     'bold'],
+        \ ['CursorLine',   'NONE',     'mantle',   'NONE'],
+        \ ['ColorColumn',  'NONE',     'mantle',   'NONE'],
+        \ ['SignColumn',   'NONE',     'base',     'NONE'],
+        \ ['StatusLine',   'text',     'surface0', 'NONE'],
+        \ ['StatusLineNC', 'overlay0', 'mantle',   'NONE'],
+        \ ['VertSplit',    'surface1', 'base',     'NONE'],
+        \ ['Visual',       'NONE',     'surface1', 'NONE'],
+        \ ['Search',       'text',     'surface1', 'NONE'],
+        \ ['IncSearch',    'base',     'blue',     'NONE'],
+        \ ['CurSearch',    'base',     'blue',     'NONE'],
+        \ ['MatchParen',   'peach',    'surface1', 'bold'],
+        \ ['Pmenu',        'text',     'surface0', 'NONE'],
+        \ ['PmenuSel',     'base',     'blue',     'bold'],
+        \ ['PmenuSbar',    'NONE',     'surface1', 'NONE'],
+        \ ['PmenuThumb',   'NONE',     'overlay0', 'NONE'],
+        \ ['WildMenu',     'base',     'blue',     'bold'],
+        \ ['NonText',      'surface1', 'NONE',     'NONE'],
+        \ ['SpecialKey',   'surface1', 'NONE',     'NONE'],
+        \ ['EndOfBuffer',  'base',     'NONE',     'NONE'],
+        \ ['Directory',    'blue',     'NONE',     'NONE'],
+        \ ['Title',        'blue',     'NONE',     'bold'],
+        \ ['ErrorMsg',     'red',      'NONE',     'bold'],
+        \ ['WarningMsg',   'yellow',   'NONE',     'NONE'],
+        \ ['ModeMsg',      'text',     'NONE',     'bold'],
+        \ ['MoreMsg',      'blue',     'NONE',     'NONE'],
+        \ ['Question',     'blue',     'NONE',     'NONE'],
+        \ ['Folded',       'blue',     'surface0', 'NONE'],
+        \ ['FoldColumn',   'overlay0', 'base',     'NONE'],
+        \ ['DiffAdd',      'NONE',     '#2b3b36',  'NONE'],
+        \ ['DiffChange',   'NONE',     '#2b3047',  'NONE'],
+        \ ['DiffDelete',   'red',      '#3c2a35',  'NONE'],
+        \ ['DiffText',     'NONE',     '#3d4766',  'NONE'],
+        \ ['TabLine',      'overlay1', 'mantle',   'NONE'],
+        \ ['TabLineFill',  'NONE',     'mantle',   'NONE'],
+        \ ['TabLineSel',   'text',     'surface0', 'bold'],
+        \ ['SpellBad',     'NONE',     'NONE',     'undercurl'],
+        \ ]
+    execute printf('highlight %s guifg=%s guibg=%s gui=%s cterm=%s',
+          \ s:group, get(s:c, s:fg, s:fg), get(s:c, s:bg, s:bg), s:attr, s:attr)
+  endfor
+  unlet s:c s:group s:fg s:bg s:attr
+endif

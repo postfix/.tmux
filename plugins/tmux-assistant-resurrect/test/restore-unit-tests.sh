@@ -197,6 +197,8 @@ show-option)
 	@assistant-resurrect-launch-stagger) printf '%s\n' "${MOCK_LAUNCH_STAGGER:-}" ;;
 	@assistant-resurrect-claude-drop-flags) printf '%s\n' "${MOCK_CLAUDE_DROP_FLAGS:-}" ;;
 	@assistant-resurrect-claude-drop-env) printf '%s\n' "${MOCK_CLAUDE_DROP_ENV:-}" ;;
+	@assistant-resurrect-claude-launch-prefix) printf '%s\n' "${MOCK_CLAUDE_LAUNCH_PREFIX:-}" ;;
+	@assistant-resurrect-codex-launch-prefix) printf '%s\n' "${MOCK_CODEX_LAUNCH_PREFIX:-}" ;;
 	@assistant-resurrect-pin-state-root) printf '%s\n' "${MOCK_PIN_STATE_ROOT:-}" ;;
 	@assistant-resurrect-codex-pin-state-root) printf '%s\n' "${MOCK_CODEX_PIN_STATE_ROOT:-}" ;;
 	@assistant-resurrect-relaunch) printf '%s\n' "${MOCK_RELAUNCH_ENABLED:-on}" ;;
@@ -824,6 +826,90 @@ nu_tmux_log=$(cat "$TMUX_LOG")
 expected_nu_cmd="send-keys|%9|cd r#'$nu_cwd'#; with-env { SAFE: r#'nu-value's'# } { ^claude r#'--permission-mode'# r#'plan's'# --model r#'model's'# --resume r#'sid-nu'# }"
 assert_contains "Nushell restore command preserves exact ordering and values" "$nu_tmux_log" "$expected_nu_cmd"
 assert_not_contains "Nushell cwd does not use unsupported &&" "$nu_tmux_log" " && "
+
+echo "== apostrophes and backslashes are quoted identically on every bash =="
+# bash 3.2 (stock macOS /bin/bash) kept the backslashes of an inline
+# ${val//\'/\'\"\'\"\'} replacement, so every value holding an apostrophe was
+# typed into the pane as 'it\'"\'"\'s': unbalanced, and the restore log still
+# reported a normal restore. Nothing caught it because the only assertions on
+# posix_quote() live in run-tests.sh, whose harness always runs under bash 5.
+# This suite is executed by ${TEST_BASH}, so the helper is called through that
+# interpreter explicitly and the result is compared byte for byte.
+quote_under_test() {
+	"${TEST_BASH:-bash}" -c 'source "$1"; shift; "$@"' _ "$REPO_DIR/scripts/lib-detect.sh" "$@"
+}
+assert_eq "posix_quote closes, quotes and reopens around an apostrophe" \
+	"'/tmp/project'\"'\"'s dir'" "$(quote_under_test posix_quote "/tmp/project's dir")"
+assert_eq "posix_quote handles adjacent and edge apostrophes" \
+	"''\"'\"''\"'\"'x'\"'\"''" "$(quote_under_test posix_quote "''x'")"
+assert_eq "posix_quote leaves & and backslashes literal" \
+	"'a&b\\\\c\\'" "$(quote_under_test posix_quote 'a&b\\c\')"
+assert_eq "shell_quote uses the POSIX form for bash panes" \
+	"'it'\"'\"'s'" "$(quote_under_test shell_quote bash "it's")"
+# fish reads \\ and \' as escapes inside single quotes, so the POSIX form is
+# wrong there for any value holding a backslash.
+assert_eq "shell_quote escapes apostrophes the fish way" \
+	"'it\\'s'" "$(quote_under_test shell_quote fish "it's")"
+assert_eq "shell_quote doubles backslashes for fish" \
+	"'a\\\\\\\\b\\\\'" "$(quote_under_test shell_quote fish 'a\\b\')"
+assert_eq "shell_quote keeps & literal for fish" \
+	"'a&b'" "$(quote_under_test shell_quote fish 'a&b')"
+
+# End to end: the typed line must be balanced and resolve to the saved values
+# in each shell it can be sent to. The backslashes stay out of the cwd (not a
+# legal path character on Windows, where this suite runs as a canary) and go in
+# the captured env value instead, ending in one so a swallowed closing quote
+# would show.
+quote_cwd="$SANDBOX/it's a cwd"
+mkdir -p "$quote_cwd"
+quote_env_value='o'"'"'clock a\\b\'
+export MOCK_PANES='%10|0|0|quote-test'
+export MOCK_CAPTURE_ENV='SAFE'
+MSYS2_ARG_CONV_EXCL='*' jq -n --arg cwd "$quote_cwd" --arg env_value "$quote_env_value" '{sessions:[{
+  pane:"quote-test:0.0", session_name:"quote-test", window_index:"0", pane_index:"0",
+  tool:"claude", session_id:"sid-quote", cwd:$cwd,
+  cli_args:"--permission-mode plan'"'"'s", model:"model'"'"'s", env:{SAFE:$env_value}
+}]}' >"$RESURRECT_DIR/assistant-sessions.json"
+for test_shell in bash sh dash zsh ksh fish; do
+	export MOCK_SHELLS="%10|$test_shell"
+	export MOCK_EXEC_SHELL=''
+	if command -v "$test_shell" >/dev/null 2>&1; then
+		MOCK_EXEC_SHELL=$(command -v "$test_shell")
+	fi
+	run_restore
+	assert_eq "$test_shell restore of quoted values succeeds" "0" "$RESTORE_STATUS"
+	quote_tmux_log=$(cat "$TMUX_LOG")
+	case "$test_shell" in
+	fish)
+		assert_contains "fish cwd apostrophe is backslash-escaped" "$quote_tmux_log" "it\\'s a cwd' && "
+		assert_contains "fish env value doubles its backslashes" "$quote_tmux_log" \
+			"SAFE='o\\'clock a\\\\\\\\b\\\\' "
+		assert_contains "fish args and model escape the apostrophe" "$quote_tmux_log" \
+			"'--permission-mode' 'plan\\'s' --model 'model\\'s' --resume 'sid-quote'"
+		;;
+	*)
+		assert_contains "$test_shell cwd apostrophe is closed and reopened" "$quote_tmux_log" \
+			"it'\"'\"'s a cwd' && "
+		assert_contains "$test_shell env value keeps its backslashes" "$quote_tmux_log" \
+			"SAFE='o'\"'\"'clock a\\\\b\\' "
+		assert_contains "$test_shell args and model close and reopen" "$quote_tmux_log" \
+			"'--permission-mode' 'plan'\"'\"'s' --model 'model'\"'\"'s' --resume 'sid-quote'"
+		;;
+	esac
+	assert_not_contains "$test_shell line carries no bash 3.2 backslash-quote" "$quote_tmux_log" "\\'\"\\'\"\\'"
+	if [ -n "$MOCK_EXEC_SHELL" ]; then
+		marker=$(cat "$ASSISTANT_MARKER" 2>/dev/null || true)
+		assert_contains "$test_shell lands in the saved cwd" "$marker" "/it's a cwd"
+		assert_contains "$test_shell passes the env value verbatim" "$marker" "SAFE=$quote_env_value"
+		assert_contains "$test_shell passes the argument verbatim" "$marker" "arg=plan's"
+		assert_contains "$test_shell passes the model verbatim" "$marker" "arg=model's"
+		assert_contains "$test_shell still selects the session" "$marker" "arg=sid-quote"
+	else
+		printf '  [skip] %s execution (binary unavailable); command checked\n' "$test_shell"
+	fi
+done
+export MOCK_EXEC_SHELL=''
+export MOCK_SHELLS=''
 
 echo "== Cursor Agent CLI command reconstruction =="
 export MOCK_PANES='%14|0|0|cursor-test'
@@ -1465,6 +1551,120 @@ for bad in 'abc' '1;rm' '1.2.3' '.' '-1'; do
 	assert_eq "rejected value [$bad] never reaches sleep" "0" "$(pace_counts "$bad")"
 done
 export MOCK_CLEAR_DELAY='' MOCK_LAUNCH_STAGGER=''
+
+echo "== per-tool launch prefix =="
+launch_prefix="$SANDBOX/launch-prefix"
+cat >"$launch_prefix" <<'PREFIX'
+#!/usr/bin/env bash
+export SAFE=wrapped
+exec "$@"
+PREFIX
+chmod +x "$launch_prefix"
+# The sidecar names a prefix too: only the tmux option may set one.
+launch_entry() {
+	jq -n --arg cwd "$SANDBOX" --arg prefix "$launch_prefix" --arg tool "$1" \
+		'{sessions:[{pane:"prefix-test:0.0",session_name:"prefix-test",window_index:"0",pane_index:"0",tool:$tool,session_id:"sid-prefix",cwd:$cwd,env:{SAFE:"captured"},launch_prefix:$prefix}]}' \
+		>"$RESURRECT_DIR/assistant-sessions.json"
+}
+launch_entry claude
+export MOCK_PANES='%91|0|0|prefix-test' MOCK_SHELLS='%91|bash' MOCK_EXEC_SHELL=bash
+export MOCK_CAPTURE_ENV='' MOCK_DROP_ENV='' MOCK_CLAUDE_LAUNCH_PREFIX="$launch_prefix"
+run_restore
+assert_contains 'valid prefix replaces command in front of claude' "$(cat "$TMUX_LOG")" "&& '$launch_prefix' claude --resume 'sid-prefix'"
+prefix_marker=$(cat "$ASSISTANT_MARKER" 2>/dev/null || true)
+assert_contains 'the wrapper runs before the assistant' "$prefix_marker" 'SAFE=wrapped'
+assert_contains "the wrapper's exec passes the arguments through" "$prefix_marker" 'arg=sid-prefix'
+export MOCK_EXEC_SHELL=''
+
+export MOCK_CAPTURE_ENV=SAFE
+run_restore
+assert_contains 'captured env stays in front of the prefix' "$(cat "$TMUX_LOG")" "SAFE='captured' '$launch_prefix' claude --resume 'sid-prefix'"
+export MOCK_CAPTURE_ENV=''
+
+export MOCK_SHELLS='%91|nu'
+run_restore
+assert_contains 'prefix uses Nushell external-command syntax' "$(cat "$TMUX_LOG")" "^r#'$launch_prefix'# claude --resume r#'sid-prefix'#"
+export MOCK_SHELLS='%91|csh'
+run_restore
+assert_contains 'prefix follows the csh env launcher' "$(cat "$TMUX_LOG")" "\\env '$launch_prefix' claude --resume 'sid-prefix'"
+export MOCK_SHELLS=''
+
+# Run the typed line in each real shell, bare and behind the env launcher. The
+# wrapper sets SAFE itself, so SAFE=wrapped also shows it runs after the
+# captured assignment and has the last word.
+for test_shell in bash zsh fish tcsh nu; do
+	export MOCK_SHELLS="%91|$test_shell" MOCK_EXEC_SHELL=''
+	if command -v "$test_shell" >/dev/null 2>&1; then
+		MOCK_EXEC_SHELL=$(command -v "$test_shell")
+	else
+		printf '  [skip] %s prefix execution (binary unavailable)\n' "$test_shell"
+		continue
+	fi
+	for prefix_form in bare env; do
+		case "$prefix_form" in
+		bare) export MOCK_CAPTURE_ENV='' MOCK_CLAUDE_DROP_ENV='' ;;
+		env) export MOCK_CAPTURE_ENV=SAFE MOCK_CLAUDE_DROP_ENV=ANTHROPIC_MODEL ;;
+		esac
+		run_restore
+		prefix_marker=$(cat "$ASSISTANT_MARKER" 2>/dev/null || true)
+		assert_contains "$test_shell runs the wrapper ($prefix_form form)" "$prefix_marker" 'SAFE=wrapped'
+		assert_contains "$test_shell wrapper passes the arguments through ($prefix_form form)" "$prefix_marker" 'arg=sid-prefix'
+		if [ "$prefix_form" = env ]; then
+			assert_contains "$test_shell keeps the dropped variable in front of the prefix" "$(cat "$TMUX_LOG")" "ANTHROPIC_MODEL"
+		fi
+	done
+done
+export MOCK_SHELLS='' MOCK_EXEC_SHELL='' MOCK_CAPTURE_ENV='' MOCK_CLAUDE_DROP_ENV=''
+
+# The whitespace case is a real executable, so only its own check rejects it.
+: >"$SANDBOX/not-executable"
+cp "$launch_prefix" "$SANDBOX/path with space"
+# A directory passes -x, so it needs the regular-file check to be rejected.
+mkdir -p "$SANDBOX/prefix-dir"
+# A real executable again: env would read its path as an assignment.
+mkdir -p "$SANDBOX/a=b"
+cp "$launch_prefix" "$SANDBOX/a=b/wrapper"
+# Real executables too: the pane shell, not the filesystem, trips on these.
+mkdir -p "$SANDBOX/it's" "$SANDBOX/back\\slash"
+cp "$launch_prefix" "$SANDBOX/it's/wrapper"
+cp "$launch_prefix" "$SANDBOX/back\\slash/wrapper"
+for bad_prefix in relative-prefix "$SANDBOX/path with space" "$SANDBOX/not-executable" "$SANDBOX/prefix-dir" "$SANDBOX/a=b/wrapper" "$SANDBOX/it's/wrapper" "$SANDBOX/back\\slash/wrapper" "$SANDBOX/control$(printf '\001')prefix"; do
+	case "$bad_prefix" in
+	relative-prefix) reason='must be an absolute path' ;;
+	*' with space') reason='contains whitespace' ;;
+	*not-executable | *prefix-dir) reason='is not an executable file' ;;
+	*a=b/wrapper) reason="contains '='" ;;
+	*"it's/wrapper" | *'back\slash/wrapper') reason='contains a quote or backslash' ;;
+	*) reason='contains control characters' ;;
+	esac
+	export MOCK_CLAUDE_LAUNCH_PREFIX="$bad_prefix"
+	run_restore
+	assert_contains "rejected prefix ($reason) falls back to the plain command" "$(cat "$TMUX_LOG")" "&& command claude --resume 'sid-prefix'"
+	assert_contains "rejected prefix ($reason) is logged" "$RESTORE_OUTPUT" "$reason"
+done
+# A valid path plus a newline: $(...) alone would trim it back to the valid path.
+export MOCK_CLAUDE_LAUNCH_PREFIX="$launch_prefix"$'\n'
+run_restore
+assert_contains 'a trailing newline is not trimmed into a valid prefix' "$(cat "$TMUX_LOG")" "&& command claude --resume 'sid-prefix'"
+assert_contains 'a trailing newline is logged as a control character' "$RESTORE_OUTPUT" 'contains control characters'
+
+export MOCK_CLAUDE_LAUNCH_PREFIX='' MOCK_CODEX_LAUNCH_PREFIX="$launch_prefix"
+launch_entry codex
+run_restore
+assert_contains 'the option is read per tool' "$(cat "$TMUX_LOG")" "'$launch_prefix' codex resume 'sid-prefix'"
+export MOCK_CODEX_LAUNCH_PREFIX=''
+launch_entry claude
+run_restore
+assert_not_contains 'a sidecar launch_prefix is ignored' "$(cat "$TMUX_LOG")" "$launch_prefix"
+
+export MOCK_VOUCHER="$SANDBOX/prefix-voucher" MOCK_CLAUDE_LAUNCH_PREFIX="$launch_prefix"
+printf '%s\n' 'claude agents' >"$MOCK_VOUCHER"
+jq -n --arg cwd "$SANDBOX" \
+	'{relaunch:[{pane:"prefix-test:0.0",session_name:"prefix-test",window_index:"0",pane_index:"0",tool:"claude",cmd:"claude agents",cwd:$cwd}]}' \
+	>"$RESURRECT_DIR/assistant-sessions.json"
+run_restore
+assert_contains 'a vouched relaunch is sent as vouched' "$(cat "$TMUX_LOG")" "&& command claude 'agents'"
+export MOCK_VOUCHER='' MOCK_CLAUDE_LAUNCH_PREFIX=''
 
 echo "restore unit tests: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

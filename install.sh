@@ -42,7 +42,7 @@ install_dependencies() {
   local pkg pkgs desktop missing= available=
   case "$(uname -s)" in
     Darwin)
-      # perl, less, lsof and iostat come with macOS; pbcopy is the clipboard
+      # perl, less, lsof, iostat, vim and file come with macOS; pbcopy is the clipboard
       pkgs="tmux git glow w3m libsixel chafa jq python"
       if ! command -v brew > /dev/null 2>&1; then
         by_hand "Homebrew (https://brew.sh), then run install.sh again; it installs: $pkgs"
@@ -62,7 +62,7 @@ install_dependencies() {
         by_hand "no apt-get: install the tools in README.md's requirements table with your package manager"
         return 0
       fi
-      pkgs="tmux git perl less lsof jq python3 sysstat lm-sensors glow w3m libsixel-bin chafa"
+      pkgs="tmux git perl less lsof jq python3 sysstat lm-sensors vim file glow w3m libsixel-bin chafa"
       desktop="xclip xsel foot fonts-ubuntu fonts-noto-color-emoji fonts-cantarell"
       if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
         pkgs="$pkgs $desktop"
@@ -101,8 +101,8 @@ install_dependencies() {
 }
 
 # Installs the missing dependencies, then plain copies of .tmux.conf and
-# .tmux.conf.local into $HOME, the bundled plugins into ~/.tmux/plugins and, on
-# Linux, foot/foot.ini into ~/.config/foot. Never moves ~/.tmux (tpm plugins live there) and never talks to a running tmux
+# .tmux.conf.local into $HOME, the vim and w3m configs, the bundled plugins into
+# ~/.tmux/plugins and, on Linux, the Foot and glow configs into ~/.config. Never moves ~/.tmux (tpm plugins live there) and never talks to a running tmux
 # server, so open sessions and tmux-resurrect saves are left alone.
 install() {
   printf '🎢 Installing Oh my tmux! Buckle up!\n' >&2
@@ -128,8 +128,8 @@ install() {
   if [ -n "$src" ] && [ -f "$src/.tmux.conf" ] && [ -f "$src/.tmux.conf.local" ]; then
     printf '✅ Using checkout %s\n' "${src/#"$HOME"/$tilde}" >&2
   else
-    OH_MY_TMUX_CLONE_PATH="${XDG_DATA_HOME:-$HOME/.local/share}/tmux/oh-my-tmux"
-    OH_MY_TMUX_REPOSITORY=${OH_MY_TMUX_REPOSITORY:-https://github.com/postfix/.tmux.git}
+    OH_MY_TMUX_CLONE_PATH="${XDG_DATA_HOME:-$HOME/.local/share}/mydots"
+    OH_MY_TMUX_REPOSITORY=${OH_MY_TMUX_REPOSITORY:-https://github.com/postfix/mydots.git}
     printf '⬇️ Cloning %s → %s\n' "$OH_MY_TMUX_REPOSITORY" "${OH_MY_TMUX_CLONE_PATH/#"$HOME"/$tilde}" >&2
     if ! is_true "$DRY_RUN"; then
       mkdir -p "$(dirname "$OH_MY_TMUX_CLONE_PATH")"
@@ -174,10 +174,15 @@ install() {
     printf '✅ Copied %s → %s\n' "${from/#"$HOME"/$tilde}" "${to/#"$HOME"/$tilde}" >&2
   done
 
-  # Foot terminal config (Sixel images in tmux, Linux only), backed up like the
-  # tmux configs
-  if [ -f "$src/foot/foot.ini" ] && [ "$(uname -s)" = Linux ]; then
-    from="$src/foot/foot.ini" to="${XDG_CONFIG_HOME:-$HOME/.config}/foot/foot.ini"
+  # the other configs, each backed up like the tmux ones when it differs; Foot
+  # is Linux only, and glow on macOS reads its config from elsewhere
+  config="${XDG_CONFIG_HOME:-$HOME/.config}"
+  for pair in "vim/vimrc:$HOME/.vimrc" "w3m/config:$HOME/.w3m/config" \
+              "foot/foot.ini:$config/foot/foot.ini:Linux" "glow/glow.yml:$config/glow/glow.yml:Linux"; do
+    from="$src/${pair%%:*}" to="${pair#*:}" only=
+    case "$to" in *:Linux) to="${to%:Linux}" only=Linux ;; esac
+    [ -f "$from" ] || continue
+    [ -z "$only" ] || [ "$(uname -s)" = "$only" ] || continue
     if [ -f "$to" ] && ! cmp -s "$from" "$to"; then
       if ! is_true "$DRY_RUN" && ! mv "$to" "$to.$now"; then
         printf '❌ %s file exists, failed to back up → %s\n' "${to/#"$HOME"/$tilde}" "${to/#"$HOME"/$tilde}.$now" >&2 && exit 1
@@ -188,14 +193,25 @@ install() {
       printf '❌ Failed to copy %s → %s\n' "${from/#"$HOME"/$tilde}" "${to/#"$HOME"/$tilde}" >&2 && exit 1
     fi
     printf '✅ Copied %s → %s\n' "${from/#"$HOME"/$tilde}" "${to/#"$HOME"/$tilde}" >&2
-  fi
+  done
 
-  # bundled tpm + plugins: merged into ~/.tmux/plugins so other plugins stay
+  # bundled tpm + plugins: merged into ~/.tmux/plugins so other plugins stay;
+  # a plugin there that is a git checkout keeps the person's own commits and
+  # edits, so it is left alone
   if [ -d "$src/plugins" ]; then
-    if ! is_true "$DRY_RUN" && ! { mkdir -p "$HOME/.tmux/plugins" && cp -a "$src/plugins/." "$HOME/.tmux/plugins/"; }; then
-      printf '❌ Failed to copy plugins → ~/.tmux/plugins\n' >&2 && exit 1
-    fi
-    printf '✅ Copied plugins (%s) → ~/.tmux/plugins\n' "$(ls "$src/plugins" | paste -s -d ' ' -)" >&2
+    copied=
+    for plugin in "$src"/plugins/*/; do
+      plugin=$(basename "$plugin") to="$HOME/.tmux/plugins/$plugin"
+      if [ -d "$to/.git" ]; then
+        printf '⚠️ ~/.tmux/plugins/%s is a git checkout, left alone (update it with git)\n' "$plugin" >&2
+        continue
+      fi
+      if ! is_true "$DRY_RUN" && ! { mkdir -p "$to" && cp -a "$src/plugins/$plugin/." "$to/"; }; then
+        printf '❌ Failed to copy plugin %s → ~/.tmux/plugins\n' "$plugin" >&2 && exit 1
+      fi
+      copied="$copied $plugin"
+    done
+    [ -z "$copied" ] || printf '✅ Copied plugins (%s) → ~/.tmux/plugins\n' "${copied# }" >&2
   fi
 
   printf '\n' >&2

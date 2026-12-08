@@ -439,10 +439,12 @@ set -s 'terminal-features[100]' '*256col*:RGB'
 bind n next-window
 bind p previous-window
 
-# Ctrl + left click on a Markdown or HTML file or URL opens it: Markdown in a
-# glow popup (q closes it), HTML in w3m with Sixel images in a new window
-# (Q closes it); _doc_open at the bottom of this file finds the path under the
-# mouse, because #{mouse_word} stops at the '.' and '/' in word-separators
+# Ctrl + left click on a file or URL opens it: Markdown in a glow popup (q closes
+# it), HTML in w3m with Sixel images in a new window, any other text file
+# (code, configs, logs) in vim in a new window, at the line of a 'path:line:col'
+# from grep / rg / compilers; _doc_open at the bottom of this file finds the
+# path under the mouse, because #{mouse_word} stops at '.' and '/'
+# (word-separators)
 bind -n C-MouseDown1Pane run -b "cut -c3- \"\$TMUX_CONF_LOCAL\" | sh -s _doc_open '#{client_name}' '#{window_id}' \"\"#{q:pane_current_path} '#{mouse_x}' \"\"#{q:mouse_hyperlink} \"\"#{q:mouse_line}"
 
 # copy-mode search highlights in the same palette (tmux defaults are cyan / magenta)
@@ -553,20 +555,29 @@ set -g @continuum-save-interval '15'
 #
 # # usage: _doc_open <client> <window> <pane path> <mouse x> <hyperlink> <line under mouse>
 # _doc_open() {
-#   client=$1 window=$2 dir=$3 x=$4 target=$5
+#   client=$1 window=$2 dir=$3 x=$4 target=$5 line=1 col=1
 #   shift 5
 #   if [ -z "$target" ]; then
-#     # space-delimited token under the mouse, minus brackets, quotes, trailing
-#     # punctuation and grep/rg ':line:col' suffixes
+#     # space-delimited token under the mouse, minus brackets, quotes and
+#     # trailing punctuation
 #     # ponytail: byte offsets, so a tab or wide character left of the click shifts the token
 #     target=$(printf '%s\n' "$*" | awk -v x="$x" '{ s = e = x + 1; while (s > 1 && substr($0, s - 1, 1) != " ") s--; while (e <= length($0) && substr($0, e, 1) != " ") e++; print substr($0, s, e - s) }' \
-#       | sed -E "s/^[\"'(<[\`]+//; s/[]\"')>\`,;:.]+\$//; s/(:[0-9]+)+\$//")
+#       | sed -E "s/^[\"'(<[\`]+//; s/[]\"')>\`,;:.]+\$//")
+#     # grep / rg / compiler 'path:line:col': vim opens at that line and column
+#     case $target in
+#       *:[0-9]*)
+#         pos=$(printf '%s\n' "$target" | sed -nE 's/.*[^0-9:]:([0-9]+)(:([0-9]+))?$/\1 \3/p')
+#         [ -z "$pos" ] || { set -- $pos; line=$1 col=${2:-1}; }
+#         target=$(printf '%s\n' "$target" | sed -E 's/(:[0-9]+)+$//')
+#         ;;
+#     esac
 #   fi
 #   case $target in file://*) target=/${target#file://*/} ;; esac
 #   case $target in
 #     *.md | *.markdown | http*://*.md[?#]*) viewer=glow ;;
 #     *.html | *.htm | http*://*.html[?#]* | http*://*.htm[?#]*) viewer=w3m ;;
-#     *) return ;;
+#     '' | *://*) return ;;
+#     *) viewer=vim ;;
 #   esac
 #   case $target in
 #     http://* | https://*) ;;
@@ -575,18 +586,27 @@ set -g @continuum-save-interval '15'
 #       # name; w3m exits 0 on a missing file, so check before opening
 #       case $target in /*) ;; *) target=./$target ;; esac
 #       if ! (cd "$dir" && [ -f "$target" ]); then
-#         "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} display-message -l -c "$client" "no such file: $target"
+#         # any word can be clicked: only a .md / .html name says a file was meant
+#         [ "$viewer" = vim ] ||
+#           "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} display-message -l -c "$client" "no such file: $target"
+#         return
+#       fi
+#       # vim gets text files only (an empty file counts as text)
+#       if [ "$viewer" = vim ] && (cd "$dir" && [ -s "$target" ] && [ "$(file -b --mime-encoding -- "$target")" = binary ]); then
 #         return
 #       fi
 #       ;;
 #   esac
-#   if [ "$viewer" = glow ]; then
-#     # wrap at the popup's width, not at the width set in glow.yml
-#     "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} display-popup -c "$client" -d "$dir" -w 85% -h 85% -EE -e "DOC=$target" 'glow -p -w "$(tput cols)" "$DOC"'
-#   else
-#     # a window, not a popup: tmux 3.5 drops Sixel images drawn in a popup
-#     "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} new-window -a -t "$window" -c "$dir" -e "DOC=$target" 'w3m -sixel "$DOC"'
-#   fi
+#   case $viewer in
+#     glow)
+#       # wrap at the popup's width, not at the width set in glow.yml
+#       "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} display-popup -c "$client" -d "$dir" -w 85% -h 85% -EE -e "DOC=$target" 'glow -p -w "$(tput cols)" "$DOC"' ;;
+#     w3m)
+#       # a window, not a popup: tmux 3.5 drops Sixel images drawn in a popup
+#       "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} new-window -a -t "$window" -c "$dir" -e "DOC=$target" 'w3m -sixel "$DOC"' ;;
+#     vim)
+#       "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} new-window -a -t "$window" -c "$dir" -e "DOC=$target" -e "LINE=$line" -e "COL=$col" 'vim "+call cursor($LINE, $COL)" -- "$DOC"' ;;
+#   esac
 # }
 #
 # "$@"

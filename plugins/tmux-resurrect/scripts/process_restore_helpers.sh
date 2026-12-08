@@ -14,9 +14,10 @@ restore_pane_process() {
 	local pane_index="$4"
 	local dir="$5"
 	local command
+	local rc="$(real_client)"
 	if _process_should_be_restored "$pane_full_command" "$session_name" "$window_number" "$pane_index"; then
-		tmux switch-client -t "${session_name}:${window_number}"
-		tmux select-pane -t "$pane_index"
+		tmux switch-client ${rc:+-c "$rc"} -t "${session_name}:${window_number}"
+		tmux select-pane -t "${session_name}:${window_number}.${pane_index}"
 
 		local inline_strategy="$(_get_inline_strategy "$pane_full_command")" # might not be defined
 		if [ -n "$inline_strategy" ]; then
