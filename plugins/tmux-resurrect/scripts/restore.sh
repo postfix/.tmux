@@ -279,7 +279,7 @@ restore_all_panes() {
 handle_session_0() {
 	local rc="$(real_client)"
 	if is_restoring_from_scratch && ! has_restored_session_0; then
-		local current_session="$(tmux display ${rc:+-c "$rc"} -p "#{client_session}")"
+		local current_session="$(tmux display ${rc:+-t "$rc"} -p "#{client_session}")"
 		if [ "$current_session" == "0" ]; then
 			tmux switch-client ${rc:+-c "$rc"} -n
 		fi

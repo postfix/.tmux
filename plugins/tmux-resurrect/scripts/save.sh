@@ -216,7 +216,7 @@ dump_windows() {
 
 dump_state() {
 	local rc="$(real_client)"
-	tmux display-message ${rc:+-c "$rc"} -p "$(state_format)"
+	tmux display-message ${rc:+-t "$rc"} -p "$(state_format)"
 }
 
 dump_pane_contents() {
