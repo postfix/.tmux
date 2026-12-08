@@ -4,6 +4,7 @@
 " which Vim skips once a ~/.vimrc exists
 unlet! skip_defaults_vim
 source $VIMRUNTIME/defaults.vim
+syntax enable
 
 set encoding=utf-8
 let mapleader = ' '
