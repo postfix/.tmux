@@ -17,6 +17,15 @@ echo keep > "$h/.config/tmux/other-file"
 mkdir -p "$h/.config/foot" && echo old-foot > "$h/.config/foot/foot.ini"
 echo old-vimrc > "$h/.vimrc"
 
+# stand-in forks for the two patched plugins, cloned instead of GitHub
+forks="$sandbox/forks"
+for f in tmux-resurrect tmux-assistant-resurrect; do
+  mkdir -p "$forks/$f" && echo "$f fork" > "$forks/$f/fork-marker"
+  git -C "$forks/$f" init -q && git -C "$forks/$f" add -A &&
+    git -C "$forks/$f" -c user.name=t -c user.email=t@t commit -q -m fork
+done
+export MYDOTS_PLUGIN_FORKS="$forks"
+
 # stand-ins: FAKE_UNAME (uname -s), FAKE_INSTALLED ("all" or package list),
 # FAKE_UNAVAILABLE (packages apt does not have); calls are logged to $log
 stubs="$sandbox/stubs" brewstub="$sandbox/brewstub" log="$sandbox/pkg.log"
@@ -44,9 +53,12 @@ check "~/.tmux.conf is a regular file"          '[ -f "$h/.tmux.conf" ] && [ ! -
 check "~/.tmux.conf matches the repo"           'cmp -s "$h/.tmux.conf" "$repo/.tmux.conf"'
 check "~/.tmux.conf.local matches the repo"     'cmp -s "$h/.tmux.conf.local" "$repo/.tmux.conf.local"'
 check "old ~/.tmux.conf backed up"              'grep -qx old "$h"/.tmux.conf.[0-9]*'
-check "~/.tmux plugins untouched"               '[ -f "$h/.tmux/plugins/tmux-resurrect/marker" ]'
+check "old non-git tmux-resurrect backed up"    'grep -qx keep "$h"/.tmux/plugins/tmux-resurrect.[0-9]*/marker'
+check "tmux-resurrect cloned from the fork"     '[ -d "$h/.tmux/plugins/tmux-resurrect/.git" ] && grep -qx "tmux-resurrect fork" "$h/.tmux/plugins/tmux-resurrect/fork-marker"'
+check "tmux-assistant-resurrect cloned"         '[ -d "$h/.tmux/plugins/tmux-assistant-resurrect/.git" ] && grep -qx "tmux-assistant-resurrect fork" "$h/.tmux/plugins/tmux-assistant-resurrect/fork-marker"'
+check "repo bundles no patched plugin copies"   '[ ! -e "$repo/plugins/tmux-resurrect" ] && [ ! -e "$repo/plugins/tmux-assistant-resurrect" ]'
 check "~/.config/tmux untouched"                '[ -f "$h/.config/tmux/other-file" ]'
-check "bundled plugins installed"               '( for p in tpm/tpm tmux-resurrect/resurrect.tmux tmux-continuum/continuum.tmux tmux-cpu/cpu.tmux tmux-assistant-resurrect/tmux-assistant-resurrect.tmux; do [ -f "$h/.tmux/plugins/$p" ] || exit 1; done )'
+check "bundled plugins installed"               '( for p in tpm/tpm tmux-continuum/continuum.tmux tmux-cpu/cpu.tmux; do [ -f "$h/.tmux/plugins/$p" ] || exit 1; done )'
 check "plugin git checkout left alone"          'grep -qx mine "$h/.tmux/plugins/tmux-cpu/cpu.tmux"'
 check "says it left the checkout alone"         'grep -q "tmux-cpu.*git checkout" "$sandbox/out.txt"'
 check "other plugins still updated"             'cmp -s "$h/.tmux/plugins/tpm/tpm" "$repo/plugins/tpm/tpm"'
@@ -61,12 +73,15 @@ check "glow.yml matches the repo"               'cmp -s "$h/.config/glow/glow.ym
 # script read from stdin (curl | bash) in a directory holding tmux configs:
 # must clone the repository, not treat that directory as the checkout
 h2="$sandbox/home2"; mkdir -p "$h2"; echo old > "$h2/.tmux.conf"; echo old > "$h2/.tmux.conf.local"
+# the person's own checkout of a fork, with work of their own in it
+mkdir -p "$h2/.tmux/plugins/tmux-assistant-resurrect/.git" && echo mine > "$h2/.tmux/plugins/tmux-assistant-resurrect/work"
 (cd "$h2" && env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u TMUX HOME="$h2" OH_MY_TMUX_REPOSITORY="$repo" \
   bash -s < "$repo/install.sh" >> "$sandbox/out.txt" 2>&1)
 rc=$?
 check "stdin mode exits 0"                      '[ "$rc" -eq 0 ]'
 check "stdin mode clones the repository"        '[ -f "$h2/.local/share/mydots/.tmux.conf" ]'
 check "stdin mode installs the clone"           'cmp -s "$h2/.tmux.conf" "$h2/.local/share/mydots/.tmux.conf"'
+check "fork checkout left alone"                '[ -f "$h2/.tmux/plugins/tmux-assistant-resurrect/work" ] && [ ! -e "$h2/.tmux/plugins/tmux-assistant-resurrect/fork-marker" ]'
 check "stdin mode installs foot.ini"            'cmp -s "$h2/.config/foot/foot.ini" "$h2/.local/share/mydots/foot/foot.ini"'
 check "no foot.ini backup when none existed"    '! ls "$h2"/.config/foot/foot.ini.[0-9]* >/dev/null 2>&1'
 
@@ -105,6 +120,10 @@ check "macos: no foot.ini"                      '[ ! -e "$sandbox/deps/.config/f
 check "macos: no glow.yml"                      '[ ! -e "$sandbox/deps/.config/glow/glow.yml" ]'
 check "macos: vimrc and w3m config"             '[ -f "$sandbox/deps/.vimrc" ] && [ -f "$sandbox/deps/.w3m/config" ]'
 check "macos: suggests a Sixel terminal"        'grep -q "iTerm2" <<< "$out"'
+
+deps FAKE_INSTALLED=all MYDOTS_PLUGIN_FORKS="$sandbox/no-such-forks"
+check "fork clone fails: still exits 0"         '[ "$rc" -eq 0 ] && [ -f "$sandbox/deps/.tmux.conf" ]'
+check "fork clone fails: listed by hand"        'grep -q "git clone .*tmux-resurrect" <<< "$out"'
 
 deps FAKE_UNAME=Darwin FAKE_INSTALLED=
 check "macos, no brew: exits 0"                 '[ "$rc" -eq 0 ] && [ -f "$sandbox/deps/.tmux.conf" ]'

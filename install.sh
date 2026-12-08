@@ -102,7 +102,8 @@ install_dependencies() {
 
 # Installs the missing dependencies, then plain copies of .tmux.conf and
 # .tmux.conf.local into $HOME, the vim and w3m configs, the bundled plugins into
-# ~/.tmux/plugins and, on Linux, the Foot and glow configs into ~/.config. Never moves ~/.tmux (tpm plugins live there) and never talks to a running tmux
+# ~/.tmux/plugins, clones of the patched resurrect forks there and, on Linux,
+# the Foot and glow configs into ~/.config. Never moves ~/.tmux (tpm plugins live there) and never talks to a running tmux
 # server, so open sessions and tmux-resurrect saves are left alone.
 install() {
   printf '🎢 Installing Oh my tmux! Buckle up!\n' >&2
@@ -214,11 +215,33 @@ install() {
     [ -z "$copied" ] || printf '✅ Copied plugins (%s) → ~/.tmux/plugins\n' "${copied# }" >&2
   fi
 
+  # tmux-resurrect and tmux-assistant-resurrect come from the postfix forks,
+  # patched for tmux control-mode clients (litty, iTerm2): cloned when
+  # missing, a git checkout is left alone, an old copied folder is backed up
+  forks=${MYDOTS_PLUGIN_FORKS:-https://github.com/postfix}
+  for plugin in tmux-resurrect tmux-assistant-resurrect; do
+    to="$HOME/.tmux/plugins/$plugin"
+    if [ -d "$to/.git" ]; then
+      printf '⚠️ ~/.tmux/plugins/%s is a git checkout, left alone (update it with git)\n' "$plugin" >&2
+      continue
+    fi
+    if [ -e "$to" ]; then
+      if ! is_true "$DRY_RUN" && ! mv "$to" "$to.$now"; then
+        printf '❌ Failed to back up ~/.tmux/plugins/%s\n' "$plugin" >&2 && exit 1
+      fi
+      printf '⚠️ ~/.tmux/plugins/%s is not a git checkout, made a backup → ~/.tmux/plugins/%s.%s\n' "$plugin" "$plugin" "$now" >&2
+    fi
+    printf '⬇️ Cloning %s/%s → ~/.tmux/plugins/%s\n' "$forks" "$plugin" "$plugin" >&2
+    if ! is_true "$DRY_RUN" && ! { mkdir -p "$HOME/.tmux/plugins" && git clone -q "$forks/$plugin" "$to"; }; then
+      by_hand "git clone $forks/$plugin ~/.tmux/plugins/$plugin (failed above), or <prefix> I in tmux"
+    fi
+  done
+
   printf '\n' >&2
   printf '🎉 Oh my tmux! successfully installed 🎉\n' >&2
   printf '   Running tmux servers were not touched. To load the new config:\n' >&2
   printf '     • in a running server: tmux source ~/.tmux.conf\n' >&2
-  printf '     • or start tmux; plugins are already installed, nothing is downloaded\n' >&2
+  printf '     • or start tmux; the plugins are already installed\n' >&2
   if [ -n "$BY_HAND" ]; then
     printf '\n' >&2
     printf '👉 Install by hand:\n%s' "$BY_HAND" >&2

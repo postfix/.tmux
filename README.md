@@ -14,7 +14,7 @@ plus the configs of the tools it works with, each in its own folder:
 
 | Folder | Installed as | What |
 |---|---|---|
-| `.tmux.conf`, `.tmux.conf.local`, `plugins/` | `~/.tmux.conf`, `~/.tmux.conf.local`, `~/.tmux/plugins` | tmux |
+| `.tmux.conf`, `.tmux.conf.local`, `plugins/` | `~/.tmux.conf`, `~/.tmux.conf.local`, `~/.tmux/plugins` | tmux, with tpm, tmux-continuum and tmux-cpu bundled; tmux-resurrect and tmux-assistant-resurrect cloned from the postfix forks |
 | `vim/vimrc` | `~/.vimrc` | vim: syntax highlighting, Catppuccin Mocha colours, IDE comforts, no plugins |
 | `w3m/config` | `~/.w3m/config` | w3m: Sixel images, `q` quits without asking |
 | `glow/glow.yml` | `~/.config/glow/glow.yml` (Linux) | glow: Markdown viewer settings |
@@ -89,14 +89,19 @@ Installation
     `foot.ini`, see below). Keep `allow-passthrough` off:
     Sixel does not need it. kitty does not support Sixel, and its own image
     protocol breaks inside tmux
-  - tpm and the plugins are bundled in `plugins/`: one install, no download.
-    tmux-resurrect and tmux-assistant-resurrect are the patched forks
-    [postfix/tmux-resurrect](https://github.com/postfix/tmux-resurrect) and
-    [postfix/tmux-assistant-resurrect](https://github.com/postfix/tmux-assistant-resurrect),
-    the ones litty uses: with tmux control-mode clients (`tmux -C`, used by
-    litty and iTerm2) resurrect acts on your own terminal instead of such a
-    client, and restored assistants wait for a real terminal instead of
-    treating that client as one. tmux-continuum, tmux-cpu and tpm are upstream
+  - tpm, tmux-continuum and tmux-cpu are bundled in `plugins/` (upstream
+    copies). tmux-resurrect and tmux-assistant-resurrect are not: they come
+    from the patched forks
+    [postfix/tmux-resurrect](https://github.com/postfix/tmux-resurrect#readme)
+    and
+    [postfix/tmux-assistant-resurrect](https://github.com/postfix/tmux-assistant-resurrect#readme)
+    (see each fork's README for what it changes), which the `@plugin` lines in
+    `.tmux.conf.local` name and `install.sh` clones. The forks fix the
+    plugins for tmux control-mode clients (`tmux -C`, used by litty and
+    iTerm2): resurrect acts on your own terminal instead of such a client, so
+    a restore no longer kills the session under your terminal, and restored
+    assistants wait for a real terminal instead of treating that client as
+    one. The patches live only in the forks; this repository keeps no copy
 
 **Requirements of this fork** (`install.sh` installs them, see "Dependencies"
 below)
@@ -126,8 +131,8 @@ Check what is installed:
 $ for c in git xsel xclip less glow w3m img2sixel vim file foot chafa lsof jq python3 sensors nvidia-smi iostat; do printf '%-11s %s\n' "$c" "$(command -v "$c" || echo MISSING)"; done
 ```
 
-If a plugin is broken in `~/.tmux/plugins`, run `install.sh` again: it copies
-the bundled version over it, unless that plugin is a git checkout (see
+If a bundled plugin is broken in `~/.tmux/plugins`, run `install.sh` again: it
+copies the bundled version over it, unless that plugin is a git checkout (see
 "Installation").
 
 To check that images work, run this in a Foot window inside tmux. tmux reports
@@ -191,7 +196,8 @@ directory as plain files. An existing `~/.tmux.conf`, `~/.tmux.conf.local` or
 server, so open sessions and tmux-resurrect saves are left alone. It is safe to
 run from inside tmux.
 
-From a checkout (installs that checkout; only missing packages are downloaded):
+From a checkout (installs that checkout; it downloads only missing packages and
+the two plugin forks):
 ```
 $ git clone --single-branch https://github.com/postfix/mydots.git ~/WorkSpace/mydots
 $ ~/WorkSpace/mydots/install.sh
@@ -202,11 +208,17 @@ Without a checkout (clones into `~/.local/share/mydots`):
 curl -fsSL "https://github.com/postfix/mydots/raw/refs/heads/master/install.sh#$(date +%s)" | bash
 ```
 
-The installer also copies the bundled `plugins/` folder (tpm and every plugin)
-into `~/.tmux/plugins`, merging with any plugins already there. A plugin there
-that is a git checkout (it has a `.git` folder) is left alone, because copying
-over it would undo your own commits and edits; update it with git, and copy
-your changes into `plugins/` here so a fresh install gets them too.
+The installer also copies the bundled `plugins/` folder (tpm, tmux-continuum,
+tmux-cpu) into `~/.tmux/plugins`, merging with any plugins already there, and
+clones tmux-resurrect and tmux-assistant-resurrect from the postfix forks
+(`git clone https://github.com/postfix/<name> ~/.tmux/plugins/<name>`; if that
+fails, for example offline, it is listed under "Install by hand", and
+`<prefix> I` in tmux installs them through tpm from the `@plugin` lines). A
+plugin in `~/.tmux/plugins` that is a git checkout (it has a `.git` folder) is
+never overwritten, because that would undo your own commits and edits; update
+it with git (`git pull`, or `<prefix> u` in tmux). An old copied
+tmux-resurrect or tmux-assistant-resurrect folder without `.git` is renamed
+with a timestamp and replaced by a clone.
 
 It also installs `vim/vimrc` as `~/.vimrc` and `w3m/config` as `~/.w3m/config`,
 and on Linux `glow/glow.yml` as `~/.config/glow/glow.yml` and `foot/foot.ini` as
@@ -218,13 +230,13 @@ scrollback) and a title bar styled like Adwaita Dark, because GNOME has no
 server-side window decorations; Foot reads it in new windows.
 
 Then load the new configuration in a running tmux server with
-`tmux source ~/.tmux.conf`, or start tmux. The plugins are already in place,
-so tmux downloads nothing.
+`tmux source ~/.tmux.conf`, or start tmux. The plugins are already in place.
 
-To update a plugin, replace its folder in `plugins/` with a fresh copy from its
-upstream repository (without the `.git` folder), commit, and run `install.sh`.
-`<prefix> u` does not work on the bundled copies because they are not git
-checkouts.
+To update a bundled plugin (tpm, tmux-continuum, tmux-cpu), replace its folder
+in `plugins/` with a fresh copy from its upstream repository (without the `.git`
+folder), commit, and run `install.sh`. `<prefix> u` does not work on the
+bundled copies because they are not git checkouts. The two fork clones update
+with `git pull` or `<prefix> u`.
 
 To update later, pull the checkout and run `install.sh` again. Your previous
 `~/.tmux.conf.local` is kept as a timestamped backup, so merge any local edits
