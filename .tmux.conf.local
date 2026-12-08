@@ -576,6 +576,8 @@ set -g @continuum-save-interval '15'
 #     esac
 #   fi
 #   case $target in file://*) target=/${target#file://*/} ;; esac
+#   # the shell expands '~' only when it is typed, never in a clicked word
+#   case $target in '~/'*) target=$HOME/${target#'~/'} ;; esac
 #   case $target in
 #     *.md | *.markdown | http*://*.md[?#]*) viewer=glow ;;
 #     *.html | *.htm | http*://*.html[?#]* | http*://*.htm[?#]*) viewer=w3m ;;
