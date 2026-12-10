@@ -14,7 +14,9 @@ set imap_keepalive = 300
 set imap_idle      = yes
 set mail_check     = 60
 
-# headers and bodies cached on disk: reopening a mailbox does not download it again
+# headers and bodies cached on disk: reopening a mailbox does not download it again;
+# NeoMutt does not create the folders, so this does (headers is one file, all accounts)
+source "mkdir -p ~/.cache/neomutt/bodies |"
 set header_cache                 = ~/.cache/neomutt/headers
 set header_cache_backend         = lmdb
 set header_cache_compress_method = zstd

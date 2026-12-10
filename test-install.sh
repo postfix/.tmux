@@ -73,6 +73,7 @@ check "glow.yml matches the repo"               'cmp -s "$h/.config/glow/glow.ym
 check "lfrc matches the repo"                   'cmp -s "$h/.config/lf/lfrc" "$repo/lf/lfrc"'
 check "neomuttrc matches the repo"              'cmp -s "$h/.config/neomutt/neomuttrc" "$repo/neomutt/neomuttrc"'
 check "neomutt mailcap matches the repo"        'cmp -s "$h/.config/neomutt/mailcap" "$repo/neomutt/mailcap"'
+check "neomutt cache folder made"               '[ -d "$h/.cache/neomutt/bodies" ]'
 check "gmail.muttrc matches the repo"           'cmp -s "$h/.config/neomutt/gmail.muttrc" "$repo/neomutt/gmail.muttrc"'
 check "existing account 1 kept as is"           'grep -qx my-account "$h/.config/neomutt/accounts/1.muttrc" && ! ls "$h"/.config/neomutt/accounts/1.muttrc.[0-9]* >/dev/null 2>&1'
 

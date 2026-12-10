@@ -210,6 +210,8 @@ install() {
     fi
     printf '✅ Created %s: put your Gmail address and app password in it\n' "${account/#"$HOME"/$tilde}" >&2
   fi
+  # NeoMutt does not create its message cache folder (neomuttrc does too, on start)
+  is_true "$DRY_RUN" || mkdir -p "$HOME/.cache/neomutt/bodies" || by_hand "mkdir -p ~/.cache/neomutt/bodies"
 
   # bundled tpm + plugins: merged into ~/.tmux/plugins so other plugins stay;
   # a plugin there that is a git checkout keeps the person's own commits and
