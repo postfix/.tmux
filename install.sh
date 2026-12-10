@@ -43,7 +43,7 @@ install_dependencies() {
   case "$(uname -s)" in
     Darwin)
       # perl, less, lsof, iostat, vim and file come with macOS; pbcopy is the clipboard
-      pkgs="tmux git glow w3m libsixel chafa lf jq python"
+      pkgs="tmux git glow w3m libsixel chafa lf neomutt jq python"
       if ! command -v brew > /dev/null 2>&1; then
         by_hand "Homebrew (https://brew.sh), then run install.sh again; it installs: $pkgs"
       else
@@ -62,8 +62,8 @@ install_dependencies() {
         by_hand "no apt-get: install the tools in README.md's requirements table with your package manager"
         return 0
       fi
-      pkgs="tmux git perl less lsof jq python3 sysstat lm-sensors vim file glow w3m libsixel-bin chafa lf"
-      desktop="xclip xsel foot fonts-ubuntu fonts-noto-color-emoji fonts-cantarell"
+      pkgs="tmux git perl less lsof jq python3 sysstat lm-sensors vim file glow w3m libsixel-bin chafa lf neomutt"
+      desktop="xclip xsel libsecret-tools foot fonts-ubuntu fonts-noto-color-emoji fonts-cantarell"
       if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
         pkgs="$pkgs $desktop"
       else
@@ -103,7 +103,7 @@ install_dependencies() {
 }
 
 # Installs the missing dependencies, then plain copies of .tmux.conf and
-# .tmux.conf.local into $HOME, the vim, w3m and lf configs, the bundled plugins into
+# .tmux.conf.local into $HOME, the vim, w3m, lf and NeoMutt configs, the bundled plugins into
 # ~/.tmux/plugins, clones of the patched resurrect forks there and, on Linux,
 # the Foot and glow configs into ~/.config. Never moves ~/.tmux (tpm plugins live there) and never talks to a running tmux
 # server, so open sessions and tmux-resurrect saves are left alone.
@@ -182,7 +182,8 @@ install() {
   config="${XDG_CONFIG_HOME:-$HOME/.config}"
   for pair in "vim/vimrc:$HOME/.vimrc" "w3m/config:$HOME/.w3m/config" \
               "foot/foot.ini:$config/foot/foot.ini:Linux" "glow/glow.yml:$config/glow/glow.yml:Linux" \
-              "lf/lfrc:$config/lf/lfrc"; do
+              "lf/lfrc:$config/lf/lfrc" "neomutt/neomuttrc:$config/neomutt/neomuttrc" \
+              "neomutt/mailcap:$config/neomutt/mailcap" "neomutt/gmail.muttrc:$config/neomutt/gmail.muttrc"; do
     from="$src/${pair%%:*}" to="${pair#*:}" only=
     case "$to" in *:Linux) to="${to%:Linux}" only=Linux ;; esac
     [ -f "$from" ] || continue
@@ -198,6 +199,17 @@ install() {
     fi
     printf '✅ Copied %s → %s\n' "${from/#"$HOME"/$tilde}" "${to/#"$HOME"/$tilde}" >&2
   done
+
+  # NeoMutt's account files hold the person's Gmail addresses: account 1 is
+  # made from the example only when missing, never overwritten, never in the
+  # repository; more accounts are copies the person makes (README.md)
+  account="$config/neomutt/accounts/1.muttrc"
+  if [ -f "$src/neomutt/account.muttrc.example" ] && [ ! -f "$account" ]; then
+    if ! is_true "$DRY_RUN" && ! { mkdir -p "$(dirname "$account")" && cp "$src/neomutt/account.muttrc.example" "$account"; }; then
+      printf '❌ Failed to create %s\n' "${account/#"$HOME"/$tilde}" >&2 && exit 1
+    fi
+    printf '✅ Created %s: put your Gmail address and app password in it\n' "${account/#"$HOME"/$tilde}" >&2
+  fi
 
   # bundled tpm + plugins: merged into ~/.tmux/plugins so other plugins stay;
   # a plugin there that is a git checkout keeps the person's own commits and

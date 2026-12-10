@@ -1,0 +1,19 @@
+# One Gmail account for NeoMutt. The installer copies this file once to
+# ~/.config/neomutt/accounts/1.muttrc, the account NeoMutt opens with; copy it
+# to 2.muttrc, 3.muttrc ... (up to 5) for more accounts, g1 .. g5 switch.
+# These files stay out of git: keep addresses and passwords out of the dotfiles.
+
+set my_user = "you@gmail.com"
+set my_name = "Your Name"
+
+# Gmail app password (16 letters), read from the GNOME keyring when the account
+# loads. 1. Turn on 2-Step Verification, then create one at
+#    https://myaccount.google.com/apppasswords
+# 2. Store it (it asks for the password; type it without spaces):
+#      secret-tool store --label='NeoMutt Gmail' service neomutt user you@gmail.com
+# On macOS use the Keychain instead:
+#      security add-generic-password -s neomutt -a you@gmail.com -w
+#   set my_pass = "`security find-generic-password -s neomutt -a you@gmail.com -w`"
+set my_pass = "`secret-tool lookup service neomutt user you@gmail.com`"
+
+source ~/.config/neomutt/gmail.muttrc

@@ -1,6 +1,6 @@
 # mydots
 
-Dotfiles for tmux, Vim, Foot, Glow, w3m, and lf, with tmux plugins for session
+Dotfiles for tmux, Vim, Foot, Glow, w3m, lf, and NeoMutt (Gmail), with tmux plugins for session
 restore and system stats. Inside tmux, Ctrl-click opens Markdown in Glow,
 HTML in w3m, and source files in Vim. `<prefix> f` or Ctrl-right-click opens
 the lf file manager in a popup.
@@ -26,6 +26,7 @@ your package manager. The script requires Bash and checks for `tmux`, `git`,
 | Feature | Tools |
 | --- | --- |
 | Cheat sheet and file opening | `less`, `glow`, `w3m`, `vim`, `file` |
+| Mail | `neomutt`, `secret-tool` (Debian `libsecret-tools`) for the Gmail app password |
 | File manager | `lf` (apt in Debian 13 and newer; otherwise see [lf installation](https://github.com/gokcehan/lf#installation)) |
 | Clipboard | `xsel` or `xclip` on X11, `wl-copy` on Wayland when available, `pbcopy` on macOS |
 | Inline images | A Sixel-capable terminal, `img2sixel` (Debian `libsixel-bin`, Homebrew `libsixel`), and `chafa` for testing |
@@ -51,6 +52,8 @@ Use `DRY_RUN=true bash install.sh` to preview the install or
 | [`glow/glow.yml`](glow/glow.yml) | `$XDG_CONFIG_HOME/glow/glow.yml` on Linux |
 | [`w3m/config`](w3m/config) | `~/.w3m/config` |
 | [`lf/lfrc`](lf/lfrc) | `$XDG_CONFIG_HOME/lf/lfrc` |
+| [`neomutt/neomuttrc`](neomutt/neomuttrc), [`neomutt/gmail.muttrc`](neomutt/gmail.muttrc), [`neomutt/mailcap`](neomutt/mailcap) | `$XDG_CONFIG_HOME/neomutt/` |
+| [`neomutt/account.muttrc.example`](neomutt/account.muttrc.example) | `$XDG_CONFIG_HOME/neomutt/accounts/1.muttrc`, only when missing; never overwritten |
 | [`plugins/`](plugins/) | `~/.tmux/plugins/` |
 
 `XDG_CONFIG_HOME` defaults to `~/.config`. Existing regular tmux configs,
@@ -114,6 +117,70 @@ terminal such as Foot. Look for `sixel` in the first command's output.
 tmux display-message -p '#{client_termfeatures}'
 chafa -f sixels photo.jpg
 ```
+
+## NeoMutt and Gmail
+
+NeoMutt reads Gmail over IMAP and sends through Gmail's SMTP server, for one
+or more Google accounts. Each account is a file in `~/.config/neomutt/accounts/`
+holding its address, name, and password command; these files are not in this
+repository. The installer creates `1.muttrc`, the account NeoMutt opens with,
+once from the example and never overwrites it.
+
+`bash install.sh` installs NeoMutt, `secret-tool`, and these files. To install
+only the mail part, leaving the tmux configs alone:
+
+```sh
+sudo apt-get install neomutt libsecret-tools   # macOS: brew install neomutt
+mkdir -p ~/.config/neomutt/accounts
+cp neomutt/neomuttrc neomutt/gmail.muttrc neomutt/mailcap ~/.config/neomutt/
+cp -n neomutt/account.muttrc.example ~/.config/neomutt/accounts/1.muttrc
+```
+
+Then set up each account:
+
+1. Turn on 2-Step Verification for the Google account, then create an app
+   password at <https://myaccount.google.com/apppasswords>. Gmail refuses the
+   normal account password from mail programs.
+2. Store the app password in the GNOME keyring (it prompts for it; type the 16
+   letters without spaces):
+
+   ```sh
+   secret-tool store --label='NeoMutt Gmail' service neomutt user you@gmail.com
+   ```
+
+3. In `~/.config/neomutt/accounts/1.muttrc`, replace `you@gmail.com`
+   everywhere and `Your Name`. On macOS, use the Keychain lines in that file
+   instead.
+4. For a second account, copy `1.muttrc` to `2.muttrc` and repeat steps 1–3
+   with that account's address; up to five accounts, `1.muttrc` to `5.muttrc`.
+5. Run `neomutt`. `g1` to `g5` switch account; mail you write or reply to is
+   then sent from that account, and the status line shows which one is open.
+
+| Key | Action |
+| --- | --- |
+| `j` / `k`, `gg` / `G`, `Ctrl-d` / `Ctrl-u` | Move, first / last, half page |
+| `Enter`, `i` or `q` | Read a message, back to the list |
+| `g1` … `g5` | Switch to account 1 … 5 and open its Inbox |
+| `gi`, `gs`, `gt`, `gd`, `ga` | Inbox, Starred, Sent, Drafts, All Mail |
+| `m`, `r`, `R`, `f` | Write, reply, reply to all, forward (in Vim or `$EDITOR`) |
+| `e`, `d` | Archive (leaves the Inbox, stays in All Mail), move to Trash |
+| `v`, then `Enter` | Attachments; HTML opens in w3m with the mouse, files in the desktop viewer |
+| `B`, `Ctrl-j` / `Ctrl-k`, `Ctrl-o` | Show or hide the folder sidebar, move in it, open the folder |
+| `Space` | Fold or unfold a thread |
+
+If NeoMutt cannot log in:
+
+- `secret-tool lookup service neomutt user you@gmail.com` must print the
+  16-letter app password. If it prints nothing, store it again (step 2), with
+  the address exactly as in the account file.
+- A Google Workspace (company) account can have app passwords turned off by
+  its administrator; the app-password page then says so.
+- `g3` doing nothing means `~/.config/neomutt/accounts/3.muttrc` does not exist.
+
+The index marks new mail with `N`, starred mail with `!`, and attachments with
+`+`. HTML-only mail is shown as text through w3m, with numbered links. Colours
+follow the tmux and Vim palette in any 256-colour terminal. Headers and bodies
+are cached in `~/.cache/neomutt`, so reopening a folder is quick.
 
 ## Plugins and session restore
 

@@ -1,0 +1,11 @@
+# NeoMutt mailcap, installed as ~/.config/neomutt/mailcap.
+# HTML mail: dumped to text in the pager (auto_view); <view-attachments> then
+# Enter opens it in w3m, where the mouse works (TERM: see .tmux.conf.local)
+text/html; TERM=xterm-256color w3m -I %{charset} -T text/html %s; nametemplate=%s.html; needsterminal
+text/html; w3m -I %{charset} -T text/html -dump -o display_link_number=1; copiousoutput
+
+# images, PDFs and office files in the desktop's viewer; NeoMutt deletes the
+# temporary file when the command returns, so wait for the viewer to read it
+image/*;          xdg-open %s >/dev/null 2>&1 & sleep 2; test=test -n "$DISPLAY$WAYLAND_DISPLAY"
+application/pdf;  xdg-open %s >/dev/null 2>&1 & sleep 2; test=test -n "$DISPLAY$WAYLAND_DISPLAY"
+application/*;    xdg-open %s >/dev/null 2>&1 & sleep 2; test=test -n "$DISPLAY$WAYLAND_DISPLAY"

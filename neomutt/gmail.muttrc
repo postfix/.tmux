@@ -1,0 +1,25 @@
+# Gmail settings for one account, installed as ~/.config/neomutt/gmail.muttrc.
+# Each ~/.config/neomutt/accounts/N.muttrc sets my_user, my_name and my_pass,
+# then sources this file; g1 .. g5 load an account this way (neomuttrc).
+
+set from      = $my_user
+set real_name = $my_name
+set imap_user = $my_user
+set imap_pass = $my_pass
+set smtp_url  = "smtps://$my_user@smtp.gmail.com:465/"
+set smtp_pass = $my_pass
+
+# the address in the URL keeps each account's login and caches apart
+set folder     = "imaps://$my_user@imap.gmail.com:993"
+set spool_file = "+INBOX"
+set postponed  = "+[Gmail]/Drafts"
+set trash      = "+[Gmail]/Trash"
+# Gmail files sent mail in [Gmail]/Sent Mail itself; a copy would be a duplicate
+unset record
+
+# the sidebar lists this account's folders only
+unmailboxes *
+mailboxes +INBOX "+[Gmail]/Starred" "+[Gmail]/Sent Mail" "+[Gmail]/Drafts" \
+          "+[Gmail]/All Mail" "+[Gmail]/Spam" "+[Gmail]/Trash"
+
+set status_format = " $my_user  %D  %?n?%n new  ?%?u?%u unread  ?%?F?%F flagged  ?%?t?%t tagged  ?%>  %m messages  %P "

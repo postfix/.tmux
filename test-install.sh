@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs install.sh against a throwaway HOME and checks it installs plain copies
 # into $HOME, backs up old configs, and leaves ~/.tmux (plugins) and any running
-# tmux server alone, and installs the Foot, glow, w3m, lf and vim configs (stdin
+# tmux server alone, and installs the Foot, glow, w3m, lf, NeoMutt and vim configs (stdin
 # mode clones the repository, so it sees committed files only). Package managers are stand-ins that only
 # log what they were asked to do. Usage: bash test-install.sh
 set -u
@@ -16,6 +16,7 @@ echo old > "$h/.tmux.conf"
 echo keep > "$h/.config/tmux/other-file"
 mkdir -p "$h/.config/foot" && echo old-foot > "$h/.config/foot/foot.ini"
 echo old-vimrc > "$h/.vimrc"
+mkdir -p "$h/.config/neomutt/accounts" && echo my-account > "$h/.config/neomutt/accounts/1.muttrc"
 
 # stand-in forks for the two patched plugins, cloned instead of GitHub
 forks="$sandbox/forks"
@@ -70,6 +71,10 @@ check "old ~/.vimrc backed up"                  'grep -qx old-vimrc "$h"/.vimrc.
 check "~/.w3m/config matches the repo"          'cmp -s "$h/.w3m/config" "$repo/w3m/config"'
 check "glow.yml matches the repo"               'cmp -s "$h/.config/glow/glow.yml" "$repo/glow/glow.yml"'
 check "lfrc matches the repo"                   'cmp -s "$h/.config/lf/lfrc" "$repo/lf/lfrc"'
+check "neomuttrc matches the repo"              'cmp -s "$h/.config/neomutt/neomuttrc" "$repo/neomutt/neomuttrc"'
+check "neomutt mailcap matches the repo"        'cmp -s "$h/.config/neomutt/mailcap" "$repo/neomutt/mailcap"'
+check "gmail.muttrc matches the repo"           'cmp -s "$h/.config/neomutt/gmail.muttrc" "$repo/neomutt/gmail.muttrc"'
+check "existing account 1 kept as is"           'grep -qx my-account "$h/.config/neomutt/accounts/1.muttrc" && ! ls "$h"/.config/neomutt/accounts/1.muttrc.[0-9]* >/dev/null 2>&1'
 
 # script read from stdin (curl | bash) in a directory holding tmux configs:
 # must clone the repository, not treat that directory as the checkout
@@ -99,14 +104,15 @@ logged() { grep -qxF -- "$1" "$log" 2>/dev/null; }
 deps WAYLAND_DISPLAY=wayland-0 FAKE_INSTALLED="tmux git" FAKE_UNAVAILABLE="glow lf"
 check "debian: exits 0"                         '[ "$rc" -eq 0 ]'
 check "debian: refreshes the package lists"     'logged "sudo apt-get update -qq"'
-check "debian: installs what is missing"        'logged "sudo apt-get install -y perl less lsof jq python3 sysstat lm-sensors vim file w3m libsixel-bin chafa xclip xsel foot fonts-ubuntu fonts-noto-color-emoji fonts-cantarell"'
+check "debian: installs what is missing"        'logged "sudo apt-get install -y perl less lsof jq python3 sysstat lm-sensors vim file w3m libsixel-bin chafa neomutt xclip xsel libsecret-tools foot fonts-ubuntu fonts-noto-color-emoji fonts-cantarell"'
 check "debian: lists glow to install by hand"   'grep -q "glow.*charmbracelet/glow" <<< "$out"'
 check "debian: lists lf to install by hand"     'grep -q "lf.*gokcehan/lf" <<< "$out"'
 check "debian: still installs the config"       '[ -f "$sandbox/deps/.tmux.conf" ] && [ -f "$sandbox/deps/.config/foot/foot.ini" ]'
+check "no account 1: made from the example"     'cmp -s "$sandbox/deps/.config/neomutt/accounts/1.muttrc" "$repo/neomutt/account.muttrc.example"'
 
 deps FAKE_INSTALLED="tmux git"
-check "debian, no desktop: skips desktop packages" 'logged "sudo apt-get install -y perl less lsof jq python3 sysstat lm-sensors vim file glow w3m libsixel-bin chafa lf"'
-check "debian, no desktop: lists them by hand"  'grep -q "xclip xsel foot fonts-ubuntu" <<< "$out"'
+check "debian, no desktop: skips desktop packages" 'logged "sudo apt-get install -y perl less lsof jq python3 sysstat lm-sensors vim file glow w3m libsixel-bin chafa lf neomutt"'
+check "debian, no desktop: lists them by hand"  'grep -q "xclip xsel libsecret-tools foot fonts-ubuntu" <<< "$out"'
 
 deps WAYLAND_DISPLAY=wayland-0 FAKE_INSTALLED=all
 check "debian, all present: installs nothing"  '[ ! -e "$log" ]'
@@ -116,7 +122,7 @@ check "INSTALL_DEPS=false: installs nothing"   '[ "$rc" -eq 0 ] && [ ! -e "$log"
 
 deps PATH="$brewstub:$PATH" FAKE_UNAME=Darwin FAKE_INSTALLED=git
 check "macos: exits 0"                          '[ "$rc" -eq 0 ]'
-check "macos: brew installs what is missing"    'logged "brew install tmux glow w3m libsixel chafa lf jq python"'
+check "macos: brew installs what is missing"    'logged "brew install tmux glow w3m libsixel chafa lf neomutt jq python"'
 check "macos: no apt"                           '! grep -q apt-get "$log"'
 check "macos: no foot.ini"                      '[ ! -e "$sandbox/deps/.config/foot/foot.ini" ] && [ -f "$sandbox/deps/.tmux.conf" ]'
 check "macos: no glow.yml"                      '[ ! -e "$sandbox/deps/.config/glow/glow.yml" ]'

@@ -1,0 +1,140 @@
+# NeoMutt for one or more Gmail accounts, installed as
+# ~/.config/neomutt/neomuttrc. Each account is ~/.config/neomutt/accounts/N.muttrc
+# (address, name, password command), made from account.muttrc.example and never
+# in git; it sources gmail.muttrc, the Gmail settings shared by all accounts.
+# Gmail needs an app password, not the account password (README.md).
+
+set timeout       = 30
+set ssl_force_tls = yes
+
+# account 1 opens first; g1 .. g5 (keys below) load another
+source ~/.config/neomutt/accounts/1.muttrc
+
+set imap_keepalive = 300
+set imap_idle      = yes
+set mail_check     = 60
+
+# headers and bodies cached on disk: reopening a mailbox does not download it again
+set header_cache                 = ~/.cache/neomutt/headers
+set header_cache_backend         = lmdb
+set header_cache_compress_method = zstd
+set message_cache_dir            = ~/.cache/neomutt/bodies
+set certificate_file             = ~/.cache/neomutt/certificates
+
+# -- index: threads, newest first ---------------------------------------------
+set use_threads  = threads
+set sort         = reverse-last-date-received
+set sort_aux     = last-date-received
+set date_format  = "%d %b %H:%M"
+set index_format = " %Z  %-20.20L  %?M?(%M) ?%s%*  %?X?+ ?%D "
+set status_chars  = " *%A"
+set to_chars      = "  TCF "
+set flag_chars    = "*!DdrONon- "
+set crypt_chars   = "SPsK "
+set mark_old     = no
+set delete       = yes
+set confirm_append = no
+set quit         = ask-yes
+set wait_key     = no
+set sleep_time   = 0
+set beep         = no
+
+# -- reading: plain text first, HTML through w3m (mailcap) -------------------
+# count real attachments for the index's "+" mark (signatures and vcards are not)
+attachments +A */.*
+attachments -A text/x-vcard application/pgp.* application/pkcs7-signature application/x-pkcs7-signature
+attachments +I text/plain
+set mailcap_path = ~/.config/neomutt/mailcap
+auto_view text/html
+alternative_order text/plain text/enriched text/html
+set pager_index_lines = 8
+set pager_context     = 3
+set pager_stop        = yes
+set menu_scroll       = yes
+set tilde             = yes
+set markers           = no
+set smart_wrap        = yes
+ignore *
+unignore from: to: cc: date: subject:
+hdr_order from: to: cc: date: subject:
+
+# -- writing: Vim (or $EDITOR) with the headers in the buffer ----------------
+set edit_headers   = yes
+set fast_reply     = yes
+set include        = yes
+set forward_format = "Fwd: %s"
+set mime_forward   = ask-no
+set reply_to       = yes
+set text_flowed    = yes
+set send_charset   = "utf-8"
+set attribution    = "On %d, %n wrote:"
+
+# -- sidebar: the Gmail folders, B shows or hides it -------------------------
+set sidebar_visible     = yes
+set sidebar_width       = 22
+set sidebar_short_path  = yes
+set sidebar_delim_chars = "/"
+set sidebar_format      = " %D%* %?N?%N ? "
+set sidebar_divider_char = "│ "
+set sidebar_folder_indent = no
+set mail_check_stats    = yes
+bind index,pager B sidebar-toggle-visible
+bind index,pager \Ck sidebar-prev
+bind index,pager \Cj sidebar-next
+bind index,pager \Co sidebar-open
+
+# -- keys: Vim motions, Gmail's g-shortcuts -----------------------------------
+bind index,pager g noop
+bind index       gg first-entry
+bind index       G  last-entry
+bind pager       gg top
+bind pager       G  bottom
+bind index,pager \Cd half-down
+bind index,pager \Cu half-up
+bind index       <space> collapse-thread
+bind index,pager R group-reply
+# a space typed in a folder prompt clears it, hence <quote-char> before each
+macro index,pager gi "<change-folder><kill-line>=INBOX<enter>"              "go to Inbox"
+macro index,pager gs "<change-folder><kill-line>=[Gmail]/Starred<enter>"    "go to Starred"
+macro index,pager gt "<change-folder><kill-line>=[Gmail]/Sent<quote-char> Mail<enter>"  "go to Sent"
+macro index,pager gd "<change-folder><kill-line>=[Gmail]/Drafts<enter>"     "go to Drafts"
+macro index,pager ga "<change-folder><kill-line>=[Gmail]/All<quote-char> Mail<enter>"   "go to All Mail"
+# g1 .. g5: load account N and open its Inbox
+macro index,pager g1 "<enter-command>source ~/.config/neomutt/accounts/1.muttrc<enter><change-folder><kill-line>!<enter>" "account 1"
+macro index,pager g2 "<enter-command>source ~/.config/neomutt/accounts/2.muttrc<enter><change-folder><kill-line>!<enter>" "account 2"
+macro index,pager g3 "<enter-command>source ~/.config/neomutt/accounts/3.muttrc<enter><change-folder><kill-line>!<enter>" "account 3"
+macro index,pager g4 "<enter-command>source ~/.config/neomutt/accounts/4.muttrc<enter><change-folder><kill-line>!<enter>" "account 4"
+macro index,pager g5 "<enter-command>source ~/.config/neomutt/accounts/5.muttrc<enter><change-folder><kill-line>!<enter>" "account 5"
+# e archives like Gmail: the message leaves the Inbox and stays in All Mail
+macro index,pager e "<save-message><kill-line>=[Gmail]/All<quote-char> Mail<enter>" "archive"
+
+# -- colours: Catppuccin Mocha, like tmux and Vim -----------------------------
+# the nearest of the 256 standard colours: NeoMutt takes "#rrggbb" only when
+# TERM promises 16 million colours, and tmux-256color promises 256
+color normal          color189 default
+color indicator       color235 color111
+color status          color189 color237
+color tree            color243 default
+color error           color211 default
+color message         color223 default
+color markers         color243 default
+color search          color235 color223
+color tilde           color239 default
+color sidebar_indicator color189 color237
+color sidebar_highlight color235 color147
+color sidebar_new     color151 default
+color sidebar_divider color239 default
+color index           color151 default "~N"
+color index           color216 default "~F"
+color index           color211 default "~D"
+color index           color243 default "~T"
+color hdrdefault      color147 default
+color header          color111 default "^(From|Subject):"
+color quoted          color116 default
+color quoted1         color183 default
+color quoted2         color116 default
+color signature       color243 default
+color attach_headers  color243 default   # the "[-- Autoview using w3m --]" lines
+color attachment      color223 default
+color body            color111 default "(https?|ftp)://[^ >\"]+"
+color body            color111 default "[-a-z_0-9.+]+@[-a-z_0-9.]+"
