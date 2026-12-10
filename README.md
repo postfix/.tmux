@@ -141,8 +141,8 @@ Then set up each account:
 1. Turn on 2-Step Verification for the Google account, then create an app
    password at <https://myaccount.google.com/apppasswords>. Gmail refuses the
    normal account password from mail programs.
-2. Store the app password in the GNOME keyring (it prompts for it; type the 16
-   letters without spaces):
+2. Store the app password in the GNOME keyring (it prompts for it; the 16
+   letters, with or without the spaces Google shows):
 
    ```sh
    secret-tool store --label='NeoMutt Gmail' service neomutt user you@gmail.com
@@ -171,8 +171,9 @@ Then set up each account:
 If NeoMutt cannot log in:
 
 - `secret-tool lookup service neomutt user you@gmail.com` must print the
-  16-letter app password. If it prints nothing, store it again (step 2), with
-  the address exactly as in the account file.
+  16-letter app password (spaces do not matter). If it prints nothing or
+  fewer letters, store it again (step 2), with the address exactly as in the
+  account file.
 - A Google Workspace (company) account can have app passwords turned off by
   its administrator; the app-password page then says so.
 - `g3` doing nothing means `~/.config/neomutt/accounts/3.muttrc` does not exist.
