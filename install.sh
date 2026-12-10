@@ -43,7 +43,7 @@ install_dependencies() {
   case "$(uname -s)" in
     Darwin)
       # perl, less, lsof, iostat, vim and file come with macOS; pbcopy is the clipboard
-      pkgs="tmux git glow w3m libsixel chafa jq python"
+      pkgs="tmux git glow w3m libsixel chafa lf jq python"
       if ! command -v brew > /dev/null 2>&1; then
         by_hand "Homebrew (https://brew.sh), then run install.sh again; it installs: $pkgs"
       else
@@ -62,7 +62,7 @@ install_dependencies() {
         by_hand "no apt-get: install the tools in README.md's requirements table with your package manager"
         return 0
       fi
-      pkgs="tmux git perl less lsof jq python3 sysstat lm-sensors vim file glow w3m libsixel-bin chafa"
+      pkgs="tmux git perl less lsof jq python3 sysstat lm-sensors vim file glow w3m libsixel-bin chafa lf"
       desktop="xclip xsel foot fonts-ubuntu fonts-noto-color-emoji fonts-cantarell"
       if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
         pkgs="$pkgs $desktop"
@@ -83,6 +83,8 @@ install_dependencies() {
           available="$available $pkg"
         elif [ "$pkg" = glow ]; then
           by_hand "glow: not in your apt sources, see https://github.com/charmbracelet/glow#installation"
+        elif [ "$pkg" = lf ]; then
+          by_hand "lf: not in your apt sources, see https://github.com/gokcehan/lf#installation"
         else
           by_hand "$pkg: not in your apt sources"
         fi
@@ -101,7 +103,7 @@ install_dependencies() {
 }
 
 # Installs the missing dependencies, then plain copies of .tmux.conf and
-# .tmux.conf.local into $HOME, the vim and w3m configs, the bundled plugins into
+# .tmux.conf.local into $HOME, the vim, w3m and lf configs, the bundled plugins into
 # ~/.tmux/plugins, clones of the patched resurrect forks there and, on Linux,
 # the Foot and glow configs into ~/.config. Never moves ~/.tmux (tpm plugins live there) and never talks to a running tmux
 # server, so open sessions and tmux-resurrect saves are left alone.
@@ -179,7 +181,8 @@ install() {
   # is Linux only, and glow on macOS reads its config from elsewhere
   config="${XDG_CONFIG_HOME:-$HOME/.config}"
   for pair in "vim/vimrc:$HOME/.vimrc" "w3m/config:$HOME/.w3m/config" \
-              "foot/foot.ini:$config/foot/foot.ini:Linux" "glow/glow.yml:$config/glow/glow.yml:Linux"; do
+              "foot/foot.ini:$config/foot/foot.ini:Linux" "glow/glow.yml:$config/glow/glow.yml:Linux" \
+              "lf/lfrc:$config/lf/lfrc"; do
     from="$src/${pair%%:*}" to="${pair#*:}" only=
     case "$to" in *:Linux) to="${to%:Linux}" only=Linux ;; esac
     [ -f "$from" ] || continue

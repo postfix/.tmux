@@ -1,0 +1,18 @@
+# lf settings, installed as ~/.config/lf/lfrc; tmux opens lf in a popup
+# (<prefix> f or Ctrl + right click) at the pane's directory
+
+# one column: no parent or preview panes
+set ratios 1
+set nopreview
+set hidden true
+set info size:time
+
+# mouse: left click selects, right click enters a folder or opens a file,
+# middle click goes up; keys: l / Enter open, h / Backspace go up, q quits
+set mouse true
+map <m-3> updir
+map <backspace2> updir
+
+# files open in $EDITOR (vim when unset) inside the popup; quitting the editor
+# returns to the list ('$$' is lf's shell prefix plus the shell's '$')
+cmd open $${EDITOR:-vim} "$f"

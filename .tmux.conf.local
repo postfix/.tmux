@@ -442,10 +442,16 @@ bind p previous-window
 # Ctrl + left click on a file or URL opens it: Markdown in a glow popup (q closes
 # it), HTML in w3m with Sixel images in a new window, any other text file
 # (code, configs, logs) in vim in a new window, at the line of a 'path:line:col'
-# from grep / rg / compilers; _doc_open at the bottom of this file finds the
+# from grep / rg / compilers, a directory in an lf popup; a relative path is
+# looked up in the pane's directory, then at its git root; _doc_open at the bottom of this file finds the
 # path under the mouse, because #{mouse_word} stops at '.' and '/'
 # (word-separators)
 bind -n C-MouseDown1Pane run -b "cut -c3- \"\$TMUX_CONF_LOCAL\" | sh -s _doc_open '#{client_name}' '#{window_id}' \"\"#{q:pane_current_path} '#{mouse_x}' \"\"#{q:mouse_hyperlink} \"\"#{q:mouse_line}"
+
+# <prefix> f or Ctrl + right click: lf file manager in a popup at the pane's
+# directory, one column; ~/.config/lf/lfrc (lf/lfrc in mydots) sets the mouse keys
+bind f display-popup -d "#{pane_current_path}" -w 60% -h 80% -E lf
+bind -n C-MouseDown3Pane display-popup -d "#{pane_current_path}" -w 60% -h 80% -E lf
 
 # copy-mode search highlights in the same palette (tmux defaults are cyan / magenta)
 set -gw copy-mode-match-style "fg=#cdd6f4,bg=#45475a"
@@ -578,6 +584,17 @@ set -g @continuum-save-interval '15'
 #   case $target in file://*) target=/${target#file://*/} ;; esac
 #   # the shell expands '~' only when it is typed, never in a clicked word
 #   case $target in '~/'*) target=$HOME/${target#'~/'} ;; esac
+#   # a relative path missing under the pane's directory may be relative to the
+#   # git repository root, as tools and agents print them
+#   case $target in '' | /* | *://*) ;; *)
+#     [ -e "$dir/$target" ] || { root=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) && [ -e "$root/$target" ] && dir=$root; } ;;
+#   esac
+#   # a directory opens in the lf file manager (as <prefix> f does)
+#   if [ -n "$target" ] && (cd "$dir" && [ -d "$target" ]); then
+#     case $target in /*) ;; *) target=./$target ;; esac
+#     "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} display-popup -c "$client" -d "$dir" -w 60% -h 80% -E -e "DOC=$target" 'lf "$DOC"'
+#     return
+#   fi
 #   case $target in
 #     *.md | *.markdown | http*://*.md[?#]*) viewer=glow ;;
 #     *.html | *.htm | http*://*.html[?#]* | http*://*.htm[?#]*) viewer=w3m ;;
@@ -607,8 +624,12 @@ set -g @continuum-save-interval '15'
 #       # wrap at the popup's width, not at the width set in glow.yml
 #       "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} display-popup -c "$client" -d "$dir" -w 85% -h 85% -EE -e "DOC=$target" 'glow -p -w "$(tput cols)" "$DOC"' ;;
 #     w3m)
-#       # a window, not a popup: tmux 3.5 drops Sixel images drawn in a popup
-#       "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} new-window -a -t "$window" -c "$dir" -e "DOC=$target" 'w3m -sixel "$DOC"' ;;
+#       # a window, not a popup: tmux 3.5 drops Sixel images drawn in a popup;
+#       # images only when the client's terminal shows Sixel (Foot does,
+#       # GNOME Terminal does not): elsewhere tmux draws a 'SIXEL IMAGE' box
+#       img='-o display_image=0'
+#       [ "$("$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} display -p -c "$client" '#{m:*sixel*,#{client_termfeatures}}' 2>/dev/null)" = 1 ] && img=-sixel
+#       "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} new-window -a -t "$window" -c "$dir" -e "DOC=$target" -e "IMG=$img" 'w3m $IMG "$DOC"' ;;
 #     vim)
 #       "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} new-window -a -t "$window" -c "$dir" -e "DOC=$target" -e "LINE=$line" -e "COL=$col" 'vim "+call cursor($LINE, $COL)" -- "$DOC"' ;;
 #   esac

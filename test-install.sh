@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs install.sh against a throwaway HOME and checks it installs plain copies
 # into $HOME, backs up old configs, and leaves ~/.tmux (plugins) and any running
-# tmux server alone, and installs the Foot, glow, w3m and vim configs (stdin
+# tmux server alone, and installs the Foot, glow, w3m, lf and vim configs (stdin
 # mode clones the repository, so it sees committed files only). Package managers are stand-ins that only
 # log what they were asked to do. Usage: bash test-install.sh
 set -u
@@ -69,6 +69,7 @@ check "~/.vimrc matches the repo"               'cmp -s "$h/.vimrc" "$repo/vim/v
 check "old ~/.vimrc backed up"                  'grep -qx old-vimrc "$h"/.vimrc.[0-9]*'
 check "~/.w3m/config matches the repo"          'cmp -s "$h/.w3m/config" "$repo/w3m/config"'
 check "glow.yml matches the repo"               'cmp -s "$h/.config/glow/glow.yml" "$repo/glow/glow.yml"'
+check "lfrc matches the repo"                   'cmp -s "$h/.config/lf/lfrc" "$repo/lf/lfrc"'
 
 # script read from stdin (curl | bash) in a directory holding tmux configs:
 # must clone the repository, not treat that directory as the checkout
@@ -95,15 +96,16 @@ deps() {
 }
 logged() { grep -qxF -- "$1" "$log" 2>/dev/null; }
 
-deps WAYLAND_DISPLAY=wayland-0 FAKE_INSTALLED="tmux git" FAKE_UNAVAILABLE=glow
+deps WAYLAND_DISPLAY=wayland-0 FAKE_INSTALLED="tmux git" FAKE_UNAVAILABLE="glow lf"
 check "debian: exits 0"                         '[ "$rc" -eq 0 ]'
 check "debian: refreshes the package lists"     'logged "sudo apt-get update -qq"'
 check "debian: installs what is missing"        'logged "sudo apt-get install -y perl less lsof jq python3 sysstat lm-sensors vim file w3m libsixel-bin chafa xclip xsel foot fonts-ubuntu fonts-noto-color-emoji fonts-cantarell"'
 check "debian: lists glow to install by hand"   'grep -q "glow.*charmbracelet/glow" <<< "$out"'
+check "debian: lists lf to install by hand"     'grep -q "lf.*gokcehan/lf" <<< "$out"'
 check "debian: still installs the config"       '[ -f "$sandbox/deps/.tmux.conf" ] && [ -f "$sandbox/deps/.config/foot/foot.ini" ]'
 
 deps FAKE_INSTALLED="tmux git"
-check "debian, no desktop: skips desktop packages" 'logged "sudo apt-get install -y perl less lsof jq python3 sysstat lm-sensors vim file glow w3m libsixel-bin chafa"'
+check "debian, no desktop: skips desktop packages" 'logged "sudo apt-get install -y perl less lsof jq python3 sysstat lm-sensors vim file glow w3m libsixel-bin chafa lf"'
 check "debian, no desktop: lists them by hand"  'grep -q "xclip xsel foot fonts-ubuntu" <<< "$out"'
 
 deps WAYLAND_DISPLAY=wayland-0 FAKE_INSTALLED=all
@@ -114,7 +116,7 @@ check "INSTALL_DEPS=false: installs nothing"   '[ "$rc" -eq 0 ] && [ ! -e "$log"
 
 deps PATH="$brewstub:$PATH" FAKE_UNAME=Darwin FAKE_INSTALLED=git
 check "macos: exits 0"                          '[ "$rc" -eq 0 ]'
-check "macos: brew installs what is missing"    'logged "brew install tmux glow w3m libsixel chafa jq python"'
+check "macos: brew installs what is missing"    'logged "brew install tmux glow w3m libsixel chafa lf jq python"'
 check "macos: no apt"                           '! grep -q apt-get "$log"'
 check "macos: no foot.ini"                      '[ ! -e "$sandbox/deps/.config/foot/foot.ini" ] && [ -f "$sandbox/deps/.tmux.conf" ]'
 check "macos: no glow.yml"                      '[ ! -e "$sandbox/deps/.config/glow/glow.yml" ]'

@@ -1,8 +1,9 @@
 # mydots
 
-Dotfiles for tmux, Vim, Foot, Glow, and w3m, with tmux plugins for session
+Dotfiles for tmux, Vim, Foot, Glow, w3m, and lf, with tmux plugins for session
 restore and system stats. Inside tmux, Ctrl-click opens Markdown in Glow,
-HTML in w3m, and source files in Vim.
+HTML in w3m, and source files in Vim. `<prefix> f` or Ctrl-right-click opens
+the lf file manager in a popup.
 
 ## Install
 
@@ -25,6 +26,7 @@ your package manager. The script requires Bash and checks for `tmux`, `git`,
 | Feature | Tools |
 | --- | --- |
 | Cheat sheet and file opening | `less`, `glow`, `w3m`, `vim`, `file` |
+| File manager | `lf` (apt in Debian 13 and newer; otherwise see [lf installation](https://github.com/gokcehan/lf#installation)) |
 | Clipboard | `xsel` or `xclip` on X11, `wl-copy` on Wayland when available, `pbcopy` on macOS |
 | Inline images | A Sixel-capable terminal, `img2sixel` (Debian `libsixel-bin`, Homebrew `libsixel`), and `chafa` for testing |
 | Foot fonts | Ubuntu Mono, Noto Color Emoji, and Cantarell |
@@ -48,6 +50,7 @@ Use `DRY_RUN=true bash install.sh` to preview the install or
 | [`foot/foot.ini`](foot/foot.ini) | `$XDG_CONFIG_HOME/foot/foot.ini` on Linux |
 | [`glow/glow.yml`](glow/glow.yml) | `$XDG_CONFIG_HOME/glow/glow.yml` on Linux |
 | [`w3m/config`](w3m/config) | `~/.w3m/config` |
+| [`lf/lfrc`](lf/lfrc) | `$XDG_CONFIG_HOME/lf/lfrc` |
 | [`plugins/`](plugins/) | `~/.tmux/plugins/` |
 
 `XDG_CONFIG_HOME` defaults to `~/.config`. Existing regular tmux configs,
@@ -72,8 +75,10 @@ Mouse support and vi copy mode are enabled.
 | `Enter` / `]` | Enter copy mode / paste the latest tmux buffer |
 | `e` / `r` | Edit `~/.tmux.conf.local` / reload the configuration |
 
-Ctrl-click resolves relative paths from the pane's working directory. It
-recognizes plain paths, supported Markdown and HTML URLs, and OSC 8 hyperlinks.
+Ctrl-click resolves relative paths from the pane's working directory and,
+when the path is not there, from the root of its git repository, so a path
+such as `doc/report.md` in an agent's message opens from any subdirectory.
+Clicking a directory opens it in lf. It recognizes plain paths, supported Markdown and HTML URLs, and OSC 8 hyperlinks.
 For search or compiler output such as `src/main.rs:42:7`, Vim jumps to the
 specified line and column.
 
@@ -83,7 +88,7 @@ rules from `~/.config/litty/litty.tmux` and runs
 shows `⚑`. The `⚇` mark indicates multiple attached clients and excludes
 litty's control-mode client.
 
-## Vim, Foot, Glow, and w3m
+## Vim, Foot, Glow, w3m, and lf
 
 - **Vim** uses built-in features for syntax highlighting, line numbers, smart
   indentation, and persistent undo in `~/.vim/undo`. It uses Catppuccin Mocha
@@ -94,7 +99,11 @@ litty's control-mode client.
 - **Glow** wraps Markdown at 80 columns when run directly on Linux. The tmux
   popup wraps at its own width. Press `q` to close it.
 - **w3m** opens HTML in a separate tmux window and shows inline Sixel images
-  when supported. Press `q` to quit without a prompt.
+  when the terminal supports them (Foot does; GNOME Terminal gets text only).
+  Press `q` to quit without a prompt.
+- **lf** shows one column of files. Left-click selects, right-click enters a
+  folder or opens a file in `$EDITOR`, and middle-click or `Backspace` goes up.
+  Press `q` to close the popup.
 
 To check inline images, run these commands inside tmux in a Sixel-capable
 terminal such as Foot. Look for `sixel` in the first command's output.
