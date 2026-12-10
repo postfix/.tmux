@@ -37,6 +37,7 @@ click "$p" "$line" -ea/-da
 check "word that is no file: nothing opened"    '[[ $out != *popup* && $out != *new-window* ]]'
 click "$p" "see doc/page.html" doc/page.html
 check "HTML: w3m, no Sixel without the feature" '[[ $out == *new-window*"IMG=-o display_image=0"* ]]'
+check "HTML: w3m sees an xterm TERM, so it turns the mouse on" '[[ $out == *new-window*"TERM=xterm-256color"*w3m* ]]'
 click "$p" "see missing.md" missing.md
 check "missing Markdown: says so"               '[[ $out == *display-message*"no such file"* ]]'
 

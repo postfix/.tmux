@@ -627,9 +627,11 @@ set -g @continuum-save-interval '15'
 #       # a window, not a popup: tmux 3.5 drops Sixel images drawn in a popup;
 #       # images only when the client's terminal shows Sixel (Foot does,
 #       # GNOME Terminal does not): elsewhere tmux draws a 'SIXEL IMAGE' box
+#       # w3m turns the mouse on only when TERM starts with 'xterm', not under tmux's
+#       # own TERM; clicks then follow links and the wheel scrolls
 #       img='-o display_image=0'
 #       [ "$("$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} display -p -c "$client" '#{m:*sixel*,#{client_termfeatures}}' 2>/dev/null)" = 1 ] && img=-sixel
-#       "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} new-window -a -t "$window" -c "$dir" -e "DOC=$target" -e "IMG=$img" 'w3m $IMG "$DOC"' ;;
+#       "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} new-window -a -t "$window" -c "$dir" -e "DOC=$target" -e "IMG=$img" 'TERM=xterm-256color w3m $IMG "$DOC"' ;;
 #     vim)
 #       "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} new-window -a -t "$window" -c "$dir" -e "DOC=$target" -e "LINE=$line" -e "COL=$col" 'vim "+call cursor($LINE, $COL)" -- "$DOC"' ;;
 #   esac

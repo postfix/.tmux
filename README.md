@@ -100,7 +100,9 @@ litty's control-mode client.
   popup wraps at its own width. Press `q` to close it.
 - **w3m** opens HTML in a separate tmux window and shows inline Sixel images
   when the terminal supports them (Foot does; GNOME Terminal gets text only).
-  Press `q` to quit without a prompt.
+  Click a link to put the cursor on it and click again to follow it;
+  right-click opens the menu (Back is there) and the wheel scrolls. Press `q`
+  to quit without a prompt.
 - **lf** shows one column of files. Left-click selects, right-click enters a
   folder or opens a file in `$EDITOR`, and middle-click or `Backspace` goes up.
   Press `q` to close the popup.
