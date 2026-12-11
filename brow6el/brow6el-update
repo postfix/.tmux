@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Builds brow6el (https://www.brow6el.dev) from its newest release tag, on the
+# newest stable CEF (Chromium) build, and switches to it only after it builds
+# and starts. brow6el bundles its own Chromium (CEF), not the system Chrome, so
+# this script is also how Chromium gets updated. Run it again any time; when
+# the tag and the CEF build are unchanged it does nothing.
+#
+# The newest CEF can be a newer Chromium major than the tag was written for.
+# When that build fails, the script builds the newest CEF of the major the tag
+# pins in download_cef.sh. The running version is never touched by a failed
+# update.
+#
+#   BROW6EL_HOME   install folder (default ~/.local/share/brow6el)
+#   BROW6EL_TAG    build this tag instead of the newest one
+#   BROW6EL_CEF    pinned: use only the tag's Chromium major
+#
+# Layout: $BROW6EL_HOME/current -> builds/<tag>_<cef>; the previous build is
+# kept for a manual rollback (ln -sfn builds/<old> current).
+set -euo pipefail
+
+repo=${BROW6EL_REPO:-https://tangled.org/janantos.tngl.sh/brow6el}
+root=${BROW6EL_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/brow6el}
+case $(uname -m) in
+  x86_64) platform=linux64 ;;
+  aarch64) platform=linuxarm64 ;;
+  *) echo "brow6el-update: unsupported architecture $(uname -m)" >&2; exit 1 ;;
+esac
+for cmd in git curl jq cmake make c++ sha1sum tar; do
+  command -v "$cmd" > /dev/null || { echo "brow6el-update: $cmd is not installed" >&2; exit 1; }
+done
+# the build headers (brow6el README, Debian/Ubuntu); bubblewrap runs it
+if command -v dpkg-query > /dev/null; then
+  missing=
+  for pkg in build-essential cmake pkg-config libsixel-dev libx11-dev libxcomposite-dev libxdamage-dev \
+    libxext-dev libxfixes-dev libxrandr-dev libgbm-dev libxcb1-dev libpango1.0-dev libatk1.0-dev \
+    libcups2-dev libasound2-dev libnss3-dev libnspr4-dev libglib2.0-dev bubblewrap; do
+    dpkg-query -W -f='${Status}' "$pkg" 2> /dev/null | grep -q 'ok installed' || missing="$missing $pkg"
+  done
+  [ -z "$missing" ] || { echo "brow6el-update: first run: sudo apt-get install$missing" >&2; exit 1; }
+fi
+
+mkdir -p "$root/builds" "$root/tmp"
+# compilers and cmake write temp files on disk, not in a tmpfs /tmp
+export TMPDIR="$root/tmp"
+exec 9> "$root/.lock"
+flock -n 9 || { echo "brow6el-update: another update is running" >&2; exit 1; }
+
+say() { printf 'brow6el-update: %s\n' "$*" >&2; }
+
+src="$root/src"
+[ -d "$src/.git" ] || git clone -q "$repo" "$src"
+git -C "$src" fetch -q --tags --force origin
+tag=${BROW6EL_TAG:-$(git -C "$src" tag -l 'v[0-9]*' --sort=-v:refname | head -1)}
+[ -n "$tag" ] || { say "no release tag in $repo"; exit 1; }
+pinned=$(git -C "$src" show "$tag:download_cef.sh" | sed -n 's/^CEF_VERSION="\(.*\)"/\1/p')
+[ -n "$pinned" ] || { say "no CEF_VERSION in $tag's download_cef.sh"; exit 1; }
+
+index=$(curl -fsSL --retry 3 https://cef-builds.spotifycdn.com/index.json)
+# newest stable CEF overall, or of one Chromium major
+newest() {
+  jq -r --arg p "$platform" '.[$p].versions[] | select(.channel == "stable") | .cef_version' <<< "$index" |
+    grep "^${1:-}" | sort -V | tail -1
+}
+candidates=$(newest "${pinned%%.*}.")
+[ "${BROW6EL_CEF:-}" = pinned ] || candidates="$(newest) $candidates"
+candidates=$(printf '%s\n' $candidates | awk '!seen[$0]++')
+[ -n "$candidates" ] || candidates=$pinned
+
+current=$(readlink "$root/current" 2>/dev/null || true)
+build() { # <cef version> -> builds/<tag>_<cef>
+  local cef=$1 name="${tag}_${1}" work file sha
+  [ "$current" = "builds/$name" ] && { say "up to date: brow6el $tag, CEF $cef"; return 0; }
+  file=$(jq -r --arg p "$platform" --arg v "$cef" \
+    '.[$p].versions[] | select(.cef_version == $v) | .files[] | select(.type == "minimal") | "\(.name) \(.sha1)"' <<< "$index")
+  [ -n "$file" ] || { say "CEF $cef has no minimal build for $platform"; return 1; }
+  sha=${file#* } file=${file%% *}
+  work="$root/builds/.$name.new"
+  [ -e "$root/builds/.failed-$name" ] && { say "skipping CEF $cef: it failed to build before"; return 1; }
+  # the build runs inside a function called with &&, where set -e is off:
+  # every step checks its own result
+  rm -rf "$work"
+  git clone -q -c advice.detachedHead=false -b "$tag" "$src" "$work" || return 1
+  say "downloading $file"
+  curl -fL --retry 3 -o "$work/$file" "https://cef-builds.spotifycdn.com/$file" || return 1
+  echo "$sha  $work/$file" | sha1sum -c --quiet - || { say "checksum mismatch: $file"; return 1; }
+  { tar -xf "$work/$file" -C "$work" && rm "$work/$file" && ln -sfn "${file%.tar.*}" "$work/cef_binary"; } || return 1
+  say "building brow6el $tag on CEF $cef"
+  (cd "$work/cef_binary" && cmake -S . -B build -DCMAKE_BUILD_TYPE=Release > "$work/build.log" 2>&1 &&
+    make -C build -j"$(nproc)" libcef_dll_wrapper >> "$work/build.log" 2>&1) &&
+    (cd "$work" && ./build.sh >> "$work/build.log" 2>&1) &&
+    LD_LIBRARY_PATH="$work/build" "$work/build/brow6el" --version > /dev/null || {
+    # the same tag and CEF build will fail again: not retried on the next run
+    touch "$root/builds/.failed-$name"
+    say "build failed, see $work/build.log"
+    return 1
+  }
+  # keep only what runs: build/ holds the binary, libcef and the resources
+  rm -rf "$work/cef_binary" "${work:?}/${file%.tar.*}" "$work/build/CMakeFiles"
+  { rm -rf "${root:?}/builds/$name" && mv "$work" "$root/builds/$name" &&
+    ln -sfn "builds/$name" "$root/current.new" && mv -T "$root/current.new" "$root/current"; } || return 1
+  say "installed brow6el $tag, CEF $cef"
+  # keep the new build and the one it replaced
+  for old in "$root"/builds/* "$root"/builds/.*.new; do
+    case $old in */"$name" | */"${current#builds/}") ;; *) rm -rf "$old" ;; esac
+  done
+  return 0
+}
+
+for cef in $candidates; do
+  build "$cef" && exit 0
+  say "CEF $cef did not work, trying the next one"
+done
+say "no build succeeded; kept ${current:-nothing}"
+exit 1

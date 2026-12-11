@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Runs brow6el, the Chromium-based terminal browser that brow6el-update
+# builds, inside a bubblewrap sandbox. brow6el turns Chromium's own sandbox
+# off (no-sandbox), so this is the only sandbox it gets. It sees:
+#   - /usr and /etc, read-only;
+#   - the current directory and the folder of each file argument, read-only
+#     (never all of / or ~: run it from a docs folder);
+#   - its own home, $BROW6EL_HOME/home (settings in ~/.brow6el, Downloads);
+#   - the network, unless BROW6EL_NET=0;
+# and nothing else: no home folder, X11, Wayland, D-Bus or other processes.
+# A path argument opens as a file:// URL: brow6el docs/index.html
+# A terminal without Sixel or Kitty graphics (or no brow6el build) gets w3m.
+set -euo pipefail
+
+root=${BROW6EL_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/brow6el}
+
+# brow6el draws pages only with Sixel or Kitty graphics and quits without
+# them; this asks the terminal the way brow6el does. BROW6EL_FORCE=1 or a
+# --force-* option skips the question, as do --version and --help.
+graphics() {
+  [ "${BROW6EL_FORCE:-}" = 1 ] && return 0
+  case " $* " in *" --force-sixel "* | *" --force-kitty "* | *" --version "* | *" -v "* | *" --help "* | *" -h "*) return 0 ;; esac
+  case ${TERM:-} in *kitty*) return 0 ;; esac
+  case ${TERM_PROGRAM:-} in *ghostty* | *WezTerm*) return 0 ;; esac
+  [ -t 0 ] && [ -t 1 ] || return 1
+  # Sixel: 4 among the Device Attributes; inside tmux, tmux answers and
+  # lists 4 when the terminal it runs in shows Sixel
+  local old reply=
+  old=$(stty -g) && stty -echo -icanon
+  printf '\033[c' > /dev/tty
+  IFS= read -r -s -d c -t 0.5 reply < /dev/tty || true
+  stty "$old"
+  [[ $reply == *';4;'* || $reply == *';4' ]]
+}
+app=$(realpath -e "$root/current/build" 2>/dev/null) || app=
+if [ -z "$app" ] || ! graphics "$@"; then
+  if command -v w3m > /dev/null; then
+    # w3m turns its mouse on only when TERM starts with 'xterm'
+    [ -z "${TMUX:-}" ] || export TERM=xterm-256color
+    args=()
+    for a; do [[ $a == --* ]] || args+=("$a"); done
+    exec w3m "${args[@]}"
+  fi
+  [ -n "$app" ] || { echo "brow6el is not installed: run brow6el-update" >&2; exit 1; }
+fi
+command -v bwrap > /dev/null || { echo "brow6el: bwrap is not installed (apt install bubblewrap)" >&2; exit 1; }
+
+home="$root/home"
+mkdir -p "$home"
+binds=()
+share() { # <dir>: visible read-only, except / and the home folder, which hold everything
+  case $1 in / | "$HOME" | "$(dirname "$HOME")") echo "brow6el: not sharing $1, open it from a docs folder" >&2; return 1 ;;
+    *) binds+=(--ro-bind "$1" "$1") ;; esac
+}
+cwd=/home/brow6el
+share "$PWD" && cwd=$PWD
+args=()
+for a; do
+  if [[ $a != -* && $a != *://* && -e $a ]]; then
+    a=$(realpath -- "$a")
+    if [ -d "$a" ]; then share "$a"; else share "$(dirname -- "$a")"; fi || true
+    a=${a//\%/%25} a=${a//\#/%23} a=${a//\?/%3F} a=${a// /%20}
+    a=file://$a
+  fi
+  args+=("$a")
+done
+net=(--share-net)
+[ "${BROW6EL_NET:-1}" = 0 ] && net=()
+
+# brow6el keeps its cache in /tmp: a fresh folder on disk for each run
+tmp=$(mktemp -d "$root/run.XXXXXX")
+trap 'rm -rf "$tmp"; [ -z "${TMUX_PANE:-}" ] || tmux set -pu -t "$TMUX_PANE" @brow6el 2>/dev/null || true' EXIT
+# <prefix> ? shows the brow6el keys in this pane instead of the tmux ones
+[ -z "${TMUX_PANE:-}" ] || tmux set -p -t "$TMUX_PANE" @brow6el 1 2>/dev/null || true
+
+bwrap --unshare-all "${net[@]}" --die-with-parent --clearenv \
+  --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/sbin /sbin \
+  --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /dev/shm \
+  --ro-bind-try /run/systemd/resolve /run/systemd/resolve \
+  --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
+  --bind "$tmp" /tmp --bind "$home" /home/brow6el \
+  "${binds[@]}" --ro-bind "$app" "$app" \
+  --chdir "$cwd" \
+  --setenv HOME /home/brow6el --setenv PATH /usr/bin \
+  --setenv TERM "${TERM:-xterm-256color}" --setenv COLORTERM "${COLORTERM:-}" \
+  --setenv TERM_PROGRAM "${TERM_PROGRAM:-}" --setenv LANG "${LANG:-C.UTF-8}" \
+  --setenv LD_LIBRARY_PATH "$app" --setenv VK_ICD_FILENAMES "$app/vk_swiftshader_icd.json" \
+  -- "$app/brow6el" "${args[@]}"

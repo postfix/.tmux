@@ -1,8 +1,8 @@
 # mydots
 
-Dotfiles for tmux, Vim, Foot, Glow, w3m, lf, and NeoMutt (Gmail), with tmux plugins for session
+Dotfiles for tmux, Vim, Foot, Glow, w3m, brow6el, lf, and NeoMutt (Gmail), with tmux plugins for session
 restore and system stats. Inside tmux, Ctrl-click opens Markdown in Glow,
-HTML in w3m, and source files in Vim. `<prefix> f` or Ctrl-right-click opens
+HTML in brow6el (or w3m), and source files in Vim. `<prefix> f` or Ctrl-right-click opens
 the lf file manager in a popup.
 
 ## Install
@@ -29,6 +29,7 @@ your package manager. The script requires Bash and checks for `tmux`, `git`,
 | Mail | `neomutt`, `secret-tool` (Debian `libsecret-tools`) for the Gmail app password |
 | File manager | `lf` (apt in Debian 13 and newer; otherwise see [lf installation](https://github.com/gokcehan/lf#installation)) |
 | Clipboard | `xsel` or `xclip` on X11, `wl-copy` on Wayland when available, `pbcopy` on macOS |
+| brow6el (Linux) | `bubblewrap`; to build: the `-dev` packages `brow6el-update` lists, `cmake`, `jq` |
 | Inline images | A Sixel-capable terminal, `img2sixel` (Debian `libsixel-bin`, Homebrew `libsixel`), and `chafa` for testing |
 | Foot fonts | Ubuntu Mono, Noto Color Emoji, and Cantarell |
 | Assistant session restore | `jq`, `python3` |
@@ -54,6 +55,8 @@ Use `DRY_RUN=true bash install.sh` to preview the install or
 | [`lf/lfrc`](lf/lfrc) | `$XDG_CONFIG_HOME/lf/lfrc` |
 | [`neomutt/neomuttrc`](neomutt/neomuttrc), [`neomutt/gmail.muttrc`](neomutt/gmail.muttrc), [`neomutt/mailcap`](neomutt/mailcap) | `$XDG_CONFIG_HOME/neomutt/` |
 | [`neomutt/account.muttrc.example`](neomutt/account.muttrc.example) | `$XDG_CONFIG_HOME/neomutt/accounts/1.muttrc`, only when missing; never overwritten |
+| [`brow6el/brow6el`](brow6el/brow6el), [`brow6el/brow6el-update`](brow6el/brow6el-update) | `~/.local/bin/` on Linux |
+| [`brow6el/brow6el-update.service`](brow6el/brow6el-update.service), [`.timer`](brow6el/brow6el-update.timer) | `$XDG_CONFIG_HOME/systemd/user/`, timer enabled, on Linux |
 | [`plugins/`](plugins/) | `~/.tmux/plugins/` |
 
 `XDG_CONFIG_HOME` defaults to `~/.config`. Existing regular tmux configs,
@@ -71,7 +74,7 @@ Mouse support and vi copy mode are enabled.
 
 | Keys after the prefix | Action |
 | --- | --- |
-| `?` or `/` | Open the cheat sheet. Press `q` to close it. |
+| `?` or `/` | Open the cheat sheet. Press `q` to close it. In a brow6el window it lists the brow6el keys. |
 | `n` / `p` | Next / previous window |
 | `-` / `_` | Split top/bottom or left/right |
 | `h`, `j`, `k`, `l` | Move between panes |
@@ -91,7 +94,7 @@ rules from `~/.config/litty/litty.tmux` and runs
 shows `⚑`. The `⚇` mark indicates multiple attached clients and excludes
 litty's control-mode client.
 
-## Vim, Foot, Glow, w3m, and lf
+## Vim, Foot, Glow, w3m, brow6el, and lf
 
 - **Vim** uses built-in features for syntax highlighting, line numbers, smart
   indentation, and persistent undo in `~/.vim/undo`. It uses Catppuccin Mocha
@@ -106,6 +109,29 @@ litty's control-mode client.
   Click a link to put the cursor on it and click again to follow it;
   right-click opens the menu (Back is there) and the wheel scrolls. Press `q`
   to quit without a prompt.
+- **brow6el** is a Chromium (CEF) browser that draws pages with Sixel. On a
+  Sixel terminal, Ctrl-click opens HTML in it, in a new tmux window; elsewhere
+  w3m stays. Press `x` to quit and `<prefix> ?` for its keys. Install it
+  once with `brow6el-update` (on Debian it first lists the `-dev` packages to
+  install); the weekly `brow6el-update.timer` (`journalctl --user -u
+  brow6el-update`) keeps it current. brow6el bundles its own Chromium (CEF),
+  not the system Chrome, so the update script updates both. It builds the
+  newest brow6el release tag on the newest stable CEF from
+  cef-builds.spotifycdn.com (SHA-1 checked). When that build fails, it uses
+  the newest CEF of the Chromium major the tag pins (`BROW6EL_CEF=pinned`
+  always does). It switches to a build only after the build starts, and keeps
+  the previous one in `~/.local/share/brow6el/builds`.
+- **brow6el sandbox.** brow6el turns Chromium's own sandbox off, so the
+  `brow6el` wrapper runs it in bubblewrap. It sees `/usr` and `/etc`
+  read-only, the current folder and the folders of file arguments read-only,
+  the network (`BROW6EL_NET=0` cuts it), and its own home
+  `~/.local/share/brow6el/home` (settings in `~/.brow6el`, downloads). It
+  never sees your home folder, X11, Wayland, D-Bus, or other processes.
+  Started from `~` or `/`, it does not share that folder. A path argument
+  opens as a `file://` URL: `brow6el docs/index.html`. In a terminal without
+  Sixel or Kitty graphics (asked the way brow6el asks, through the terminal's
+  Device Attributes), or before the first build, `brow6el` opens w3m instead;
+  `BROW6EL_FORCE=1` skips the check. `bash test-brow6el.sh` tests it.
 - **lf** shows one column of files. Left-click selects, right-click enters a
   folder or opens a file in `$EDITOR`, and middle-click or `Backspace` goes up.
   Press `q` to close the popup.

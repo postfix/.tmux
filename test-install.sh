@@ -75,6 +75,9 @@ check "neomuttrc matches the repo"              'cmp -s "$h/.config/neomutt/neom
 check "neomutt mailcap matches the repo"        'cmp -s "$h/.config/neomutt/mailcap" "$repo/neomutt/mailcap"'
 check "neomutt cache folder made"               '[ -d "$h/.cache/neomutt/bodies" ]'
 check "gmail.muttrc matches the repo"           'cmp -s "$h/.config/neomutt/gmail.muttrc" "$repo/neomutt/gmail.muttrc"'
+check "brow6el and brow6el-update in ~/.local/bin" '[ -x "$h/.local/bin/brow6el" ] && cmp -s "$h/.local/bin/brow6el-update" "$repo/brow6el/brow6el-update"'
+check "brow6el update timer enabled"            '[ "$(readlink "$h/.config/systemd/user/timers.target.wants/brow6el-update.timer")" = ../brow6el-update.timer ] && [ -f "$h/.config/systemd/user/brow6el-update.service" ]'
+check "brow6el first build listed by hand"      'grep -q "brow6el-update once" "$sandbox/out.txt"'
 check "existing account 1 kept as is"           'grep -qx my-account "$h/.config/neomutt/accounts/1.muttrc" && ! ls "$h"/.config/neomutt/accounts/1.muttrc.[0-9]* >/dev/null 2>&1'
 
 # script read from stdin (curl | bash) in a directory holding tmux configs:
@@ -105,7 +108,7 @@ logged() { grep -qxF -- "$1" "$log" 2>/dev/null; }
 deps WAYLAND_DISPLAY=wayland-0 FAKE_INSTALLED="tmux git" FAKE_UNAVAILABLE="glow lf"
 check "debian: exits 0"                         '[ "$rc" -eq 0 ]'
 check "debian: refreshes the package lists"     'logged "sudo apt-get update -qq"'
-check "debian: installs what is missing"        'logged "sudo apt-get install -y perl less lsof jq python3 sysstat lm-sensors vim file w3m libsixel-bin chafa neomutt xclip xsel libsecret-tools foot fonts-ubuntu fonts-noto-color-emoji fonts-cantarell"'
+check "debian: installs what is missing"        'logged "sudo apt-get install -y perl less lsof jq python3 sysstat lm-sensors vim file w3m libsixel-bin chafa neomutt xclip xsel libsecret-tools foot fonts-ubuntu fonts-noto-color-emoji fonts-cantarell bubblewrap"'
 check "debian: lists glow to install by hand"   'grep -q "glow.*charmbracelet/glow" <<< "$out"'
 check "debian: lists lf to install by hand"     'grep -q "lf.*gokcehan/lf" <<< "$out"'
 check "debian: still installs the config"       '[ -f "$sandbox/deps/.tmux.conf" ] && [ -f "$sandbox/deps/.config/foot/foot.ini" ]'
@@ -128,6 +131,7 @@ check "macos: no apt"                           '! grep -q apt-get "$log"'
 check "macos: no foot.ini"                      '[ ! -e "$sandbox/deps/.config/foot/foot.ini" ] && [ -f "$sandbox/deps/.tmux.conf" ]'
 check "macos: no glow.yml"                      '[ ! -e "$sandbox/deps/.config/glow/glow.yml" ]'
 check "macos: vimrc and w3m config"             '[ -f "$sandbox/deps/.vimrc" ] && [ -f "$sandbox/deps/.w3m/config" ]'
+check "macos: no brow6el"                       '[ ! -e "$sandbox/deps/.local/bin/brow6el" ]'
 check "macos: suggests a Sixel terminal"        'grep -q "iTerm2" <<< "$out"'
 
 deps FAKE_INSTALLED=all MYDOTS_PLUGIN_FORKS="$sandbox/no-such-forks"

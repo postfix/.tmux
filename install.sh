@@ -63,7 +63,7 @@ install_dependencies() {
         return 0
       fi
       pkgs="tmux git perl less lsof jq python3 sysstat lm-sensors vim file glow w3m libsixel-bin chafa lf neomutt"
-      desktop="xclip xsel libsecret-tools foot fonts-ubuntu fonts-noto-color-emoji fonts-cantarell"
+      desktop="xclip xsel libsecret-tools foot fonts-ubuntu fonts-noto-color-emoji fonts-cantarell bubblewrap"
       if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
         pkgs="$pkgs $desktop"
       else
@@ -103,7 +103,7 @@ install_dependencies() {
 }
 
 # Installs the missing dependencies, then plain copies of .tmux.conf and
-# .tmux.conf.local into $HOME, the vim, w3m, lf and NeoMutt configs, the bundled plugins into
+# .tmux.conf.local into $HOME, the vim, w3m, lf and NeoMutt configs, brow6el (Linux), the bundled plugins into
 # ~/.tmux/plugins, clones of the patched resurrect forks there and, on Linux,
 # the Foot and glow configs into ~/.config. Never moves ~/.tmux (tpm plugins live there) and never talks to a running tmux
 # server, so open sessions and tmux-resurrect saves are left alone.
@@ -183,7 +183,10 @@ install() {
   for pair in "vim/vimrc:$HOME/.vimrc" "w3m/config:$HOME/.w3m/config" \
               "foot/foot.ini:$config/foot/foot.ini:Linux" "glow/glow.yml:$config/glow/glow.yml:Linux" \
               "lf/lfrc:$config/lf/lfrc" "neomutt/neomuttrc:$config/neomutt/neomuttrc" \
-              "neomutt/mailcap:$config/neomutt/mailcap" "neomutt/gmail.muttrc:$config/neomutt/gmail.muttrc"; do
+              "neomutt/mailcap:$config/neomutt/mailcap" "neomutt/gmail.muttrc:$config/neomutt/gmail.muttrc" \
+              "brow6el/brow6el:$HOME/.local/bin/brow6el:Linux" "brow6el/brow6el-update:$HOME/.local/bin/brow6el-update:Linux" \
+              "brow6el/brow6el-update.service:$config/systemd/user/brow6el-update.service:Linux" \
+              "brow6el/brow6el-update.timer:$config/systemd/user/brow6el-update.timer:Linux"; do
     from="$src/${pair%%:*}" to="${pair#*:}" only=
     case "$to" in *:Linux) to="${to%:Linux}" only=Linux ;; esac
     [ -f "$from" ] || continue
@@ -199,6 +202,17 @@ install() {
     fi
     printf '✅ Copied %s → %s\n' "${from/#"$HOME"/$tilde}" "${to/#"$HOME"/$tilde}" >&2
   done
+
+  # brow6el: the weekly update timer is enabled the way systemctl --user
+  # enable does it (a link; systemd picks it up at the next login); the
+  # first build is by hand, it downloads about 300 MB and compiles
+  if [ "$(uname -s)" = Linux ]; then
+    wants="$config/systemd/user/timers.target.wants"
+    is_true "$DRY_RUN" || { mkdir -p "$wants" && ln -sfn ../brow6el-update.timer "$wants/brow6el-update.timer"; } ||
+      by_hand "systemctl --user enable brow6el-update.timer"
+    [ -e "${XDG_DATA_HOME:-$HOME/.local/share}/brow6el/current" ] ||
+      by_hand "brow6el (HTML in Chromium, sandboxed): run ~/.local/bin/brow6el-update once"
+  fi
 
   # NeoMutt's account files hold the person's Gmail addresses: account 1 is
   # made from the example only when missing, never overwritten, never in the

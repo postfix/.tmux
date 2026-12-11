@@ -440,7 +440,8 @@ bind n next-window
 bind p previous-window
 
 # Ctrl + left click on a file or URL opens it: Markdown in a glow popup (q closes
-# it), HTML in w3m with Sixel images in a new window, any other text file
+# it), HTML in a new window, in brow6el when installed and the terminal shows
+# Sixel, otherwise in w3m; any other text file
 # (code, configs, logs) in vim in a new window, at the line of a 'path:line:col'
 # from grep / rg / compilers, a directory in an lf popup; a relative path is
 # looked up in the pane's directory, then at its git root; _doc_open at the bottom of this file finds the
@@ -630,7 +631,15 @@ set -g @continuum-save-interval '15'
 #       # w3m turns the mouse on only when TERM starts with 'xterm', not under tmux's
 #       # own TERM; clicks then follow links and the wheel scrolls
 #       img='-o display_image=0'
-#       [ "$("$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} display -p -c "$client" '#{m:*sixel*,#{client_termfeatures}}' 2>/dev/null)" = 1 ] && img=-sixel
+#       if [ "$("$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} display -p -c "$client" '#{m:*sixel*,#{client_termfeatures}}' 2>/dev/null)" = 1 ]; then
+#         img=-sixel
+#         # brow6el (Chromium, sandboxed) when brow6el-update has installed it;
+#         # it draws pages only with Sixel, so w3m stays for other terminals
+#         if command -v brow6el > /dev/null 2>&1 && [ -e "${BROW6EL_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/brow6el}/current" ]; then
+#           "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} new-window -a -t "$window" -c "$dir" -e "DOC=$target" 'brow6el "$DOC"'
+#           return
+#         fi
+#       fi
 #       "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} new-window -a -t "$window" -c "$dir" -e "DOC=$target" -e "IMG=$img" 'TERM=xterm-256color w3m $IMG "$DOC"' ;;
 #     vim)
 #       "$TMUX_PROGRAM" ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} new-window -a -t "$window" -c "$dir" -e "DOC=$target" -e "LINE=$line" -e "COL=$col" 'vim "+call cursor($LINE, $COL)" -- "$DOC"' ;;

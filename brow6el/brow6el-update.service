@@ -1,0 +1,15 @@
+# Runs brow6el-update (new brow6el tag or Chromium/CEF build) once brow6el is
+# installed; brow6el-update.timer starts it weekly. Logs: journalctl --user -u brow6el-update
+[Unit]
+Description=Update brow6el and its bundled Chromium (CEF)
+ConditionPathExists=%h/.local/share/brow6el/current
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/brow6el-update
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=2h
+MemoryMax=16G
+TasksMax=512

@@ -38,6 +38,14 @@ check "word that is no file: nothing opened"    '[[ $out != *popup* && $out != *
 click "$p" "see doc/page.html" doc/page.html
 check "HTML: w3m, no Sixel without the feature" '[[ $out == *new-window*"IMG=-o display_image=0"* ]]'
 check "HTML: w3m sees an xterm TERM, so it turns the mouse on" '[[ $out == *new-window*"TERM=xterm-256color"*w3m* ]]'
+# a Sixel terminal (the stand-in answers 1 to 'display -p') with brow6el installed
+printf '#!/bin/sh\necho "$*" >> "%s"\n[ "$1" = display ] && echo 1\nexit 0\n' "$log" > "$sandbox/bin/tmux-sixel" && chmod +x "$sandbox/bin/tmux-sixel"
+mkdir -p "$sandbox/b6bin" "$sandbox/b6home/current" && printf '#!/bin/sh\n' > "$sandbox/b6bin/brow6el" && chmod +x "$sandbox/b6bin/brow6el"
+click_sixel() { rm -f "$log"; PATH="$1:$PATH" BROW6EL_HOME="$2" TMUX_PROGRAM="$sandbox/bin/tmux-sixel" TMUX_SOCKET= sh -c 'cut -c3- "$1" | sh -s _doc_open client0 @0 "$2" 6 "" "see doc/page.html"' _ "$repo/.tmux.conf.local" "$p"; out=$(cat "$log"); }
+click_sixel "$sandbox/b6bin" "$sandbox/b6home"
+check "HTML, Sixel, brow6el installed: brow6el" '[[ $out == *new-window*brow6el* && $out != *w3m* ]]'
+click_sixel "$sandbox/nobin" "$sandbox/nohome"
+check "HTML, Sixel, no brow6el: w3m with -sixel"  '[[ $out == *new-window*"IMG=-sixel"*w3m* && $out != *brow6el* ]]'
 click "$p" "see missing.md" missing.md
 check "missing Markdown: says so"               '[[ $out == *display-message*"no such file"* ]]'
 
